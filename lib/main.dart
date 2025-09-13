@@ -1,4 +1,4 @@
-import 'package:dipoassist/auth/auth_check.dart';
+import 'package:dipoassist/landing_page/loading.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -16,9 +16,7 @@ class DipoAssist extends StatelessWidget {
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF00A795)),
         useMaterial3: true,
-        textTheme: GoogleFonts.rubikTextTheme(
-          Theme.of(context).textTheme,
-        ),
+        textTheme: GoogleFonts.rubikTextTheme(Theme.of(context).textTheme),
         pageTransitionsTheme: const PageTransitionsTheme(
           builders: {
             TargetPlatform.android: CupertinoPageTransitionsBuilder(),
@@ -26,7 +24,7 @@ class DipoAssist extends StatelessWidget {
           },
         ),
       ),
-      home: const AuthCheck(),
+      home: const Loading(),
     );
   }
 }

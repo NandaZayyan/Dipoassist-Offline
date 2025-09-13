@@ -24,15 +24,17 @@ class _TambahLaporanPageState extends State<TambahLaporanPage> {
       labelStyle: const TextStyle(color: Colors.black54),
       filled: true,
       fillColor: Colors.white,
-      contentPadding:
-          const EdgeInsets.symmetric(horizontal: 16.0, vertical: 14.0),
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: 16.0,
+        vertical: 14.0,
+      ),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
         borderSide: BorderSide.none,
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: Colors.teal, width: 2),
+        borderSide: const BorderSide(color: Color(0xFF00A795), width: 2),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
@@ -92,10 +94,7 @@ class _TambahLaporanPageState extends State<TambahLaporanPage> {
         final errorMsg =
             body["meta"]?["message"] ?? "Gagal menambahkan laporan";
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(errorMsg),
-            backgroundColor: Colors.red,
-          ),
+          SnackBar(content: Text(errorMsg), backgroundColor: Colors.red),
         );
         setState(() {
           _isSubmitting = false;
@@ -117,102 +116,119 @@ class _TambahLaporanPageState extends State<TambahLaporanPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.grey[100],
+      backgroundColor: Colors.white,
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(16.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Row back button + title
-              Row(
+        child: Column(
+          children: [
+            // Header konsisten dengan PhrasesScreen
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                border: Border(
+                  bottom: BorderSide(color: Colors.grey, width: 0.3),
+                ),
+              ),
+              child: Row(
                 children: [
-                  IconButton(
-                    icon: const Icon(Icons.arrow_back, color: Colors.black87),
-                    onPressed: () => Navigator.of(context).pop(),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      "Tambah Laporan Masalah",
-                      style: GoogleFonts.rubik(
-                        fontSize: 22,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.black87,
-                      ),
+                  GestureDetector(
+                    onTap: () => Navigator.pop(context),
+                    child: const Icon(
+                      Icons.arrow_back_ios,
+                      color: Colors.black,
                     ),
                   ),
+                  const Spacer(),
+                  Text(
+                    "Tambah Laporan Masalah",
+                    style: GoogleFonts.rubik(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.black,
+                    ),
+                    textAlign: TextAlign.center,
+                  ),
+                  const Spacer(),
                 ],
               ),
-              const SizedBox(height: 6),
-              Text(
-                "Isi form berikut untuk membuat laporan baru agar admin dapat segera menindaklanjuti.",
-                style: GoogleFonts.rubik(
-                  fontSize: 14,
-                  color: Colors.grey[600],
-                ),
-              ),
-              const SizedBox(height: 16),
+            ),
 
-              // Form input
-              Expanded(
-                child: Form(
-                  key: _formKey,
-                  child: ListView(
-                    children: [
-                      TextFormField(
-                        controller: _titleController,
-                        decoration: _inputDecoration("Judul Laporan"),
-                        validator: (value) {
-                          if (value == null || value.isEmpty) {
-                            return "Judul laporan tidak boleh kosong";
-                          }
-                          return null;
-                        },
+            // Body form
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.all(16.0),
+                child: ListView(
+                  children: [
+                    Text(
+                      "Isi form berikut untuk membuat laporan baru agar admin dapat segera menindaklanjuti.",
+                      style: GoogleFonts.rubik(
+                        fontSize: 14,
+                        color: Colors.grey[600],
                       ),
-                      const SizedBox(height: 16),
-                      TextFormField(
-                        controller: _contentController,
-                        maxLines: 6,
-                        decoration: _inputDecoration("Isi Laporan"),
-                        validator: (value) {
-                          if (value == null || value.isEmpty) {
-                            return "Isi laporan tidak boleh kosong";
-                          }
-                          return null;
-                        },
-                      ),
-                      const SizedBox(height: 20),
-                      SizedBox(
-                        width: double.infinity,
-                        child: ElevatedButton(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.teal[400],
-                            foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(vertical: 14),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(16),
+                    ),
+                    const SizedBox(height: 16),
+                    Form(
+                      key: _formKey,
+                      child: Column(
+                        children: [
+                          TextFormField(
+                            controller: _titleController,
+                            decoration: _inputDecoration("Judul Laporan"),
+                            validator: (value) {
+                              if (value == null || value.isEmpty) {
+                                return "Judul laporan tidak boleh kosong";
+                              }
+                              return null;
+                            },
+                          ),
+                          const SizedBox(height: 16),
+                          TextFormField(
+                            controller: _contentController,
+                            maxLines: 6,
+                            decoration: _inputDecoration("Isi Laporan"),
+                            validator: (value) {
+                              if (value == null || value.isEmpty) {
+                                return "Isi laporan tidak boleh kosong";
+                              }
+                              return null;
+                            },
+                          ),
+                          const SizedBox(height: 20),
+                          SizedBox(
+                            width: double.infinity,
+                            child: ElevatedButton(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: const Color(0xFF00A795),
+                                foregroundColor: Colors.white,
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 14,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(16),
+                                ),
+                              ),
+                              onPressed: _isSubmitting ? null : _submitReport,
+                              child: _isSubmitting
+                                  ? const CircularProgressIndicator(
+                                      color: Colors.white,
+                                    )
+                                  : Text(
+                                      "Kirim Laporan",
+                                      style: GoogleFonts.rubik(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 15,
+                                      ),
+                                    ),
                             ),
                           ),
-                          onPressed: _isSubmitting ? null : _submitReport,
-                          child: _isSubmitting
-                              ? const CircularProgressIndicator(
-                                  color: Colors.white)
-                              : Text(
-                                  "Kirim Laporan",
-                                  style: GoogleFonts.rubik(
-                                    fontWeight: FontWeight.bold,
-                                    fontSize: 15,
-                                  ),
-                                ),
-                        ),
+                        ],
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

@@ -1,5 +1,6 @@
-import 'package:dipoassist/main_page/screens/laporkan.dart';
 import 'package:dipoassist/main_page/screens/phrases.dart';
+import 'package:dipoassist/main_page/screens/riwayat.dart';
+import 'package:dipoassist/main_page/widget/navigation.dart';
 import 'package:dipoassist/services/auth_service.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -120,7 +121,12 @@ class _BerandaState extends State<Beranda> {
           IconButton(
             icon: const Icon(Icons.settings, color: Colors.white, size: 28),
             onPressed: () {
-              // TODO: Aksi ke halaman pengaturan
+              Navigator.of(context).pushAndRemoveUntil(
+                MaterialPageRoute(
+                  builder: (_) => const NavigationPage(initialIndex: 3),
+                ),
+                (route) => false, // hapus semua route sebelumnya
+              );
             },
           ),
         ],
@@ -133,9 +139,7 @@ class _BerandaState extends State<Beranda> {
     return Card(
       elevation: 8,
       shadowColor: Colors.black.withOpacity(0.2),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(32),
-      ),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(32)),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(32),
         child: Container(
@@ -153,10 +157,7 @@ class _BerandaState extends State<Beranda> {
               const SizedBox(height: 12),
               Text(
                 'Prediksi Kata:',
-                style: GoogleFonts.rubik(
-                  fontSize: 14,
-                  color: Colors.grey,
-                ),
+                style: GoogleFonts.rubik(fontSize: 14, color: Colors.grey),
               ),
               const SizedBox(height: 4),
               Text(
@@ -183,15 +184,24 @@ class _BerandaState extends State<Beranda> {
           icon: Icons.bar_chart_rounded,
           label: 'Riwayat Sinyal',
           onTap: () {
-            // TODO: Navigasi ke Riwayat Sinyal
+            Navigator.of(context).pushAndRemoveUntil(
+              MaterialPageRoute(
+                builder: (_) => const NavigationPage(initialIndex: 1),
+              ),
+              (route) => false, // hapus semua route sebelumnya
+            );
           },
         ),
+
         _buildActionButton(
           icon: Icons.warning_amber_rounded,
           label: 'Laporkan Masalah',
           onTap: () {
-            Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const Laporkan()),
+            Navigator.of(context).pushAndRemoveUntil(
+              MaterialPageRoute(
+                builder: (_) => const NavigationPage(initialIndex: 2),
+              ),
+              (route) => false, // hapus semua route sebelumnya
             );
           },
         ),
@@ -199,9 +209,9 @@ class _BerandaState extends State<Beranda> {
           icon: Icons.tune_rounded,
           label: 'Pilih Kata / Frasa',
           onTap: () {
-            Navigator.of(context).push(
-              MaterialPageRoute(builder: (_) => const PhrasesScreen()),
-            );
+            Navigator.of(
+              context,
+            ).push(MaterialPageRoute(builder: (_) => const PhrasesScreen()));
           },
         ),
       ],

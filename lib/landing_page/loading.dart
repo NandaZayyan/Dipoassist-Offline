@@ -1,5 +1,5 @@
+import 'package:dipoassist/landing_page/widget/navigatonlandingpage.dart';
 import 'package:flutter/material.dart';
-import 'landingpage1.dart';
 
 class Loading extends StatefulWidget {
   const Loading({super.key});
@@ -16,7 +16,7 @@ class _LoadingState extends State<Loading> {
       Navigator.pushReplacement(
         // ignore: use_build_context_synchronously
         context,
-        MaterialPageRoute(builder: (context) => const LandingPage()),
+        MaterialPageRoute(builder: (context) => const NavigationLandingPage()),
       );
     });
   }
@@ -34,10 +34,7 @@ class _LoadingState extends State<Loading> {
 
               Column(
                 children: [
-                  Image.asset(
-                    "assets/images/logo/logo.jpg",
-                    height: 120,
-                  ),
+                  Image.asset("assets/images/logo/logo.jpg", height: 120),
                   const SizedBox(height: 20),
                   const Text(
                     "DipoAssist",
@@ -89,7 +86,7 @@ class _LoadingState extends State<Loading> {
                     ),
                   ],
                 ),
-              )
+              ),
             ],
           ),
         ),

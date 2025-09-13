@@ -1,3 +1,7 @@
+import 'package:dipoassist/main_page/screens/pengaturan/akun.dart';
+import 'package:dipoassist/main_page/screens/pengaturan/bantuan.dart';
+import 'package:dipoassist/main_page/screens/pengaturan/keamanan.dart';
+import 'package:dipoassist/main_page/screens/pengaturan/notifikasi.dart';
 import 'package:flutter/material.dart';
 import 'package:dipoassist/services/auth_service.dart';
 import 'package:dipoassist/main_page/screens/login.dart';
@@ -49,8 +53,10 @@ class PengaturanPage extends StatelessWidget {
               SafeArea(
                 bottom: false,
                 child: Padding(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 16,
+                  ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -80,15 +86,18 @@ class PengaturanPage extends StatelessWidget {
               // AVATAR + NAMA USER
               Container(
                 width: double.infinity,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 20,
+                ),
                 child: Row(
                   children: [
                     CircleAvatar(
                       radius: 36,
                       backgroundColor: Colors.teal.shade100,
-                      backgroundImage:
-                          imageUrl != null ? NetworkImage(imageUrl) : null,
+                      backgroundImage: imageUrl != null
+                          ? NetworkImage(imageUrl)
+                          : null,
                       child: imageUrl == null
                           ? Text(
                               initials,
@@ -120,32 +129,60 @@ class PengaturanPage extends StatelessWidget {
               // LIST SETTING ITEMS + LOGOUT
               Expanded(
                 child: ListView(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
                   children: [
                     _buildSettingItem(
                       icon: Icons.person_outline,
                       title: "Akun",
                       subtitle: "Edit profil, tanggal lahir",
-                      onTap: () {},
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(builder: (_) => const AkunPage()),
+                        );
+                      },
                     ),
                     _buildSettingItem(
                       icon: Icons.lock_outline,
                       title: "Keamanan",
                       subtitle: "Kelola password",
-                      onTap: () {},
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const KeamananPage(),
+                          ),
+                        );
+                      },
                     ),
                     _buildSettingItem(
                       icon: Icons.notifications_none_rounded,
                       title: "Notifikasi",
                       subtitle: "Kelola nada dering notifikasi",
-                      onTap: () {},
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const NotifikasiPage(),
+                          ),
+                        );
+                      },
                     ),
                     _buildSettingItem(
                       icon: Icons.help_outline_rounded,
                       title: "Bantuan",
                       subtitle: "Pusat bantuan aplikasi",
-                      onTap: () {},
+                      onTap: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const BantuanPage(),
+                          ),
+                        );
+                      },
                     ),
                     const SizedBox(height: 24),
                     ElevatedButton.icon(

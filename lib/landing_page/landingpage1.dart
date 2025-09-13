@@ -1,51 +1,41 @@
 import 'package:flutter/material.dart';
 
-class LandingPage extends StatelessWidget {
-  const LandingPage({super.key});
+class LandingPage1 extends StatelessWidget {
+  const LandingPage1({super.key});
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text(
-          "DipoAssist",
-          style: TextStyle(
-            fontFamily: 'Figtree',
-            fontWeight: FontWeight.w800,
+      backgroundColor: Colors.white,
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              // Gambar
+              SizedBox(
+                height: 250, // batas tinggi maksimal
+                child: Image.asset(
+                  "assets/images/landing/landing-1.png",
+                  fit: BoxFit.contain,
+                ),
+              ),
+
+              const SizedBox(height: 24),
+              const Text(
+                "Selamat Datang di DipoAssist!",
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 12),
+              const Text(
+                "Aplikasi pendamping komunikasi adaptif untuk pasien stroke. Dibekali teknologi AI dan sensor EMG.",
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 14, color: Colors.black54),
+              ),
+            ],
           ),
-        ),
-        backgroundColor: Colors.white,
-        foregroundColor: Colors.black,
-        elevation: 0,
-      ),
-      body: const Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              Icons.check_circle_outline,
-              size: 64,
-              color: Colors.green,
-            ),
-            SizedBox(height: 20),
-            Text(
-              "Loading Selesai!",
-              style: TextStyle(
-                fontFamily: 'Figtree',
-                fontSize: 24,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-            SizedBox(height: 10),
-            Text(
-              "Selamat datang di DipoAssist",
-              style: TextStyle(
-                fontFamily: 'Figtree',
-                fontSize: 16,
-                color: Colors.grey,
-              ),
-            ),
-          ],
         ),
       ),
     );
