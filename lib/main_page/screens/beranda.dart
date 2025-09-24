@@ -1,9 +1,11 @@
+import 'dart:convert';
 import 'package:dipoassist/main_page/screens/phrases.dart';
-import 'package:dipoassist/main_page/screens/riwayat.dart';
 import 'package:dipoassist/main_page/widget/navigation.dart';
 import 'package:dipoassist/services/auth_service.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:web_socket_channel/web_socket_channel.dart';
+import 'package:fl_chart/fl_chart.dart';
 
 class Beranda extends StatefulWidget {
   const Beranda({super.key});
@@ -14,11 +16,59 @@ class Beranda extends StatefulWidget {
 
 class _BerandaState extends State<Beranda> {
   late Future<Map<String, dynamic>?> _userFuture;
+  WebSocketChannel? _channel;
+  String _prediction = "Menunggu prediksi...";
+
+  /// simpan data numerik untuk grafik
+  List<double> _predictionHistory = [];
 
   @override
   void initState() {
     super.initState();
     _userFuture = AuthService.getUser();
+
+    _channel = WebSocketChannel.connect(Uri.parse("ws://192.168.0.178:9000"));
+
+    // listen data dari server
+    _channel!.stream.listen(
+      (message) {
+        setState(() {
+          try {
+            final decoded = jsonDecode(message.toString());
+
+            _prediction =
+                decoded["prediction"]?["predicted_label"] ?? "Tidak diketahui";
+
+            // === Ambil features untuk grafik ===
+            final features = decoded["data"]?["features"];
+            if (features is List) {
+              _predictionHistory = features
+                  .map((e) => double.tryParse(e.toString()) ?? 0.0)
+                  .take(50) // maksimal 50 titik biar ringan
+                  .toList();
+            }
+          } catch (e) {
+            _prediction = "Error parsing data: $e";
+          }
+        });
+      },
+      onError: (error) {
+        setState(() {
+          _prediction = "Terjadi error koneksi: $error";
+        });
+      },
+      onDone: () {
+        setState(() {
+          _prediction = "Koneksi WebSocket ditutup";
+        });
+      },
+    );
+  }
+
+  @override
+  void dispose() {
+    _channel?.sink.close();
+    super.dispose();
   }
 
   @override
@@ -48,7 +98,7 @@ class _BerandaState extends State<Beranda> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // --- Header Kustom ---
+                    // Header
                     FutureBuilder<Map<String, dynamic>?>(
                       future: _userFuture,
                       builder: (context, snapshot) {
@@ -73,11 +123,11 @@ class _BerandaState extends State<Beranda> {
                     ),
                     const SizedBox(height: 20),
 
-                    // --- Kartu Prediksi Utama ---
+                    // Kartu Prediksi
                     _buildPredictionCard(),
                     const SizedBox(height: 30),
 
-                    // --- Tombol Aksi Cepat ---
+                    // Tombol aksi cepat
                     _buildActionButtons(context),
                     const SizedBox(height: 30),
                   ],
@@ -90,7 +140,7 @@ class _BerandaState extends State<Beranda> {
     );
   }
 
-  // Header custom (dynamic name)
+  // Header
   Widget _buildCustomHeader({required String name}) {
     return Padding(
       padding: const EdgeInsets.only(top: 16.0),
@@ -125,7 +175,7 @@ class _BerandaState extends State<Beranda> {
                 MaterialPageRoute(
                   builder: (_) => const NavigationPage(initialIndex: 3),
                 ),
-                (route) => false, // hapus semua route sebelumnya
+                (route) => false,
               );
             },
           ),
@@ -134,7 +184,7 @@ class _BerandaState extends State<Beranda> {
     );
   }
 
-  // Kartu Prediksi
+  // --- Kartu Prediksi realtime ---
   Widget _buildPredictionCard() {
     return Card(
       elevation: 8,
@@ -143,25 +193,52 @@ class _BerandaState extends State<Beranda> {
       child: ClipRRect(
         borderRadius: BorderRadius.circular(32),
         child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 24.0),
+          padding: const EdgeInsets.symmetric(vertical: 24.0, horizontal: 16),
           width: double.infinity,
           color: Colors.white,
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(
-                Icons.show_chart_rounded,
-                size: 80,
-                color: const Color(0xFF00A795).withOpacity(0.5),
+              // === Grafik Line Chart ===
+              SizedBox(
+                height: 150,
+                child: LineChart(
+                  LineChartData(
+                    gridData: FlGridData(show: true),
+                    titlesData: FlTitlesData(show: false),
+                    borderData: FlBorderData(show: false),
+                    lineBarsData: [
+                      LineChartBarData(
+                        isCurved: true,
+                        color: const Color(0xFF00A795),
+                        barWidth: 3,
+                        dotData: FlDotData(show: false),
+                        belowBarData: BarAreaData(
+                          show: true,
+                          color: const Color(0xFF00A795).withOpacity(0.2),
+                        ),
+                        spots: List.generate(
+                          _predictionHistory.length,
+                          (index) => FlSpot(
+                            index.toDouble(),
+                            _predictionHistory[index],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
               ),
-              const SizedBox(height: 12),
+              const SizedBox(height: 16),
+
+              // === Teks prediksi ===
               Text(
                 'Prediksi Kata:',
                 style: GoogleFonts.rubik(fontSize: 14, color: Colors.grey),
               ),
               const SizedBox(height: 4),
               Text(
-                'Panggil Dokter',
+                _prediction,
                 style: GoogleFonts.rubik(
                   fontSize: 24,
                   fontWeight: FontWeight.bold,
@@ -188,11 +265,10 @@ class _BerandaState extends State<Beranda> {
               MaterialPageRoute(
                 builder: (_) => const NavigationPage(initialIndex: 1),
               ),
-              (route) => false, // hapus semua route sebelumnya
+              (route) => false,
             );
           },
         ),
-
         _buildActionButton(
           icon: Icons.warning_amber_rounded,
           label: 'Laporkan Masalah',
@@ -201,7 +277,7 @@ class _BerandaState extends State<Beranda> {
               MaterialPageRoute(
                 builder: (_) => const NavigationPage(initialIndex: 2),
               ),
-              (route) => false, // hapus semua route sebelumnya
+              (route) => false,
             );
           },
         ),
@@ -218,40 +294,36 @@ class _BerandaState extends State<Beranda> {
     );
   }
 
-  // Widget tombol aksi dengan Builder agar context jelas
+  // Tombol aksi
   Widget _buildActionButton({
     required IconData icon,
     required String label,
     required VoidCallback onTap,
   }) {
-    return Builder(
-      builder: (context) {
-        return GestureDetector(
-          onTap: onTap,
-          child: Column(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: Colors.grey[200],
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(icon, color: const Color(0xFF00A795), size: 28),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                label,
-                textAlign: TextAlign.center,
-                style: GoogleFonts.rubik(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
-                  color: Colors.black54,
-                ),
-              ),
-            ],
+    return GestureDetector(
+      onTap: onTap,
+      child: Column(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+              color: Colors.grey[200],
+              shape: BoxShape.circle,
+            ),
+            child: Icon(icon, color: const Color(0xFF00A795), size: 28),
           ),
-        );
-      },
+          const SizedBox(height: 6),
+          Text(
+            label,
+            textAlign: TextAlign.center,
+            style: GoogleFonts.rubik(
+              fontSize: 12,
+              fontWeight: FontWeight.w500,
+              color: Colors.black54,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

@@ -126,8 +126,7 @@ class _LaporkanState extends State<Laporkan> {
             child: Padding(
               padding: const EdgeInsets.all(20),
               child: Column(
-                mainAxisSize:
-                    MainAxisSize.min, // ini biar height menyesuaikan isi
+                mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Center(
@@ -157,7 +156,6 @@ class _LaporkanState extends State<Laporkan> {
                     ),
                   ),
                   const SizedBox(height: 16),
-                  // Tambahkan info lain atau tombol aksi di sini
                 ],
               ),
             ),
@@ -179,16 +177,6 @@ class _LaporkanState extends State<Laporkan> {
                 child: Text(
                   _errorMessage!,
                   style: GoogleFonts.rubik(color: Colors.red),
-                ),
-              )
-            : _reports.isEmpty
-            ? Center(
-                child: Text(
-                  "Belum ada laporan",
-                  style: GoogleFonts.rubik(
-                    fontSize: 14,
-                    color: Colors.grey[600],
-                  ),
                 ),
               )
             : ListView(
@@ -247,10 +235,8 @@ class _LaporkanState extends State<Laporkan> {
                   ),
                   const SizedBox(height: 16),
 
-                  // List laporan
-                  ..._reports
-                      .map((report) => _buildReportCard(report))
-                      .toList(),
+                  // List laporan (bisa kosong, tapi UI tetap muncul)
+                  ..._reports.map((report) => _buildReportCard(report)),
                 ],
               ),
       ),
