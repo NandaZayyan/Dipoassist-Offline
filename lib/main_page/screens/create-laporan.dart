@@ -70,7 +70,7 @@ class _TambahLaporanPageState extends State<TambahLaporanPage> {
       }
 
       final response = await http.post(
-        Uri.parse("http://localhost:5000/api/reports"),
+        Uri.parse("https://api.dipoassist.cloud/api/reports"),
         headers: {
           "Content-Type": "application/json",
           "Authorization": "Bearer $token",

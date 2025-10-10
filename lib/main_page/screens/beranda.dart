@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:dipoassist/main_page/screens/phrases.dart';
+import 'package:dipoassist/main_page/screens/schedules.dart';
 import 'package:dipoassist/main_page/widget/navigation.dart';
 import 'package:dipoassist/services/auth_service.dart';
 import 'package:flutter/material.dart';
@@ -27,7 +28,9 @@ class _BerandaState extends State<Beranda> {
     super.initState();
     _userFuture = AuthService.getUser();
 
-    _channel = WebSocketChannel.connect(Uri.parse("ws://192.168.0.178:9000"));
+    _channel = WebSocketChannel.connect(
+      Uri.parse("wss://api.dipoassist.cloud"),
+    );
 
     // listen data dari server
     _channel!.stream.listen(
@@ -252,45 +255,93 @@ class _BerandaState extends State<Beranda> {
     );
   }
 
-  // Tombol Aksi Cepat
   Widget _buildActionButtons(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceAround,
-      children: [
-        _buildActionButton(
-          icon: Icons.bar_chart_rounded,
-          label: 'Riwayat Sinyal',
-          onTap: () {
-            Navigator.of(context).pushAndRemoveUntil(
-              MaterialPageRoute(
-                builder: (_) => const NavigationPage(initialIndex: 1),
+    final actionButtons = [
+      {
+        "icon": Icons.bar_chart_rounded,
+        "label": "Riwayat Sinyal",
+        "onTap": () {
+          Navigator.of(context).pushAndRemoveUntil(
+            MaterialPageRoute(
+              builder: (_) => const NavigationPage(initialIndex: 1),
+            ),
+            (route) => false,
+          );
+        },
+      },
+      {
+        "icon": Icons.warning_amber_rounded,
+        "label": "Laporkan Masalah",
+        "onTap": () {
+          Navigator.of(context).pushAndRemoveUntil(
+            MaterialPageRoute(
+              builder: (_) => const NavigationPage(initialIndex: 2),
+            ),
+            (route) => false,
+          );
+        },
+      },
+      {
+        "icon": Icons.tune_rounded,
+        "label": "Pilih Kata / Frasa",
+        "onTap": () {
+          Navigator.of(
+            context,
+          ).push(MaterialPageRoute(builder: (_) => const PhrasesScreen()));
+        },
+      },
+      {
+        "icon": Icons.image_outlined,
+        "label": "Gambar Interaktif",
+        "onTap": () {
+          showDialog(
+            context: context,
+            builder: (_) => AlertDialog(
+              title: const Text("Gambar Interaktif"),
+              content: SizedBox(
+                height: 200,
+                child: Center(
+                  child: Text(
+                    "Di sini nanti bisa tampil gambar interaktif",
+                    textAlign: TextAlign.center,
+                  ),
+                ),
               ),
-              (route) => false,
-            );
-          },
-        ),
-        _buildActionButton(
-          icon: Icons.warning_amber_rounded,
-          label: 'Laporkan Masalah',
-          onTap: () {
-            Navigator.of(context).pushAndRemoveUntil(
-              MaterialPageRoute(
-                builder: (_) => const NavigationPage(initialIndex: 2),
-              ),
-              (route) => false,
-            );
-          },
-        ),
-        _buildActionButton(
-          icon: Icons.tune_rounded,
-          label: 'Pilih Kata / Frasa',
-          onTap: () {
-            Navigator.of(
-              context,
-            ).push(MaterialPageRoute(builder: (_) => const PhrasesScreen()));
-          },
-        ),
-      ],
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text("Tutup"),
+                ),
+              ],
+            ),
+          );
+        },
+      },
+      {
+        "icon": Icons.schedule,
+        "label": "Jadwal Terapi",
+        "onTap": () {
+          Navigator.of(
+            context,
+          ).push(MaterialPageRoute(builder: (_) => const SchedulesScreen()));
+        },
+      },
+    ];
+
+    return GridView.count(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      crossAxisCount: 3, // 3 kolom
+      mainAxisSpacing: 0.5, // jarak vertikal lebih kecil
+      crossAxisSpacing: 16, // jarak horizontal tetap
+      childAspectRatio: 0.9, // agak memendek biar kotak lebih proporsional
+      children: actionButtons.map((btn) {
+        return _buildActionButton(
+          icon: btn["icon"] as IconData,
+          label: btn["label"] as String,
+          onTap: btn["onTap"] as VoidCallback,
+        );
+      }).toList(),
     );
   }
 

@@ -35,7 +35,7 @@ class _PhrasesScreenState extends State<PhrasesScreen> {
       }
 
       final response = await http.get(
-        Uri.parse("http://localhost:5000/api/phrases"),
+        Uri.parse("https://api.dipoassist.cloud/api/phrases"),
         headers: {
           "Content-Type": "application/json",
           "Authorization": "Bearer $token",
@@ -69,15 +69,12 @@ class _PhrasesScreenState extends State<PhrasesScreen> {
       if (token == null) return;
 
       final response = await http.post(
-        Uri.parse("http://localhost:5000/api/phrase-urgency"),
+        Uri.parse("https://api.dipoassist.cloud/api/phrase-urgency"),
         headers: {
           "Content-Type": "application/json",
           "Authorization": "Bearer $token",
         },
-        body: jsonEncode({
-          "phrase_id": phraseId,
-          "is_urgent": isUrgent,
-        }),
+        body: jsonEncode({"phrase_id": phraseId, "is_urgent": isUrgent}),
       );
 
       if (response.statusCode == 201) {
@@ -288,24 +285,23 @@ class _PhrasesScreenState extends State<PhrasesScreen> {
                     child: CircularProgressIndicator(color: Color(0xFF00A795)),
                   )
                 : _errorMessage != null
-                    ? Center(
-                        child: Text(
-                          _errorMessage!,
-                          style: GoogleFonts.rubik(
-                              color: Colors.red, fontSize: 16),
-                        ),
-                      )
-                    : ListView.builder(
-                        padding: const EdgeInsets.all(16),
-                        itemCount: _phrases.length,
-                        itemBuilder: (context, index) {
-                          final phrase = _phrases[index];
-                          return GestureDetector(
-                            onTap: () => _showUrgencyBottomSheet(phrase),
-                            child: _buildPhraseCard(phrase),
-                          );
-                        },
-                      ),
+                ? Center(
+                    child: Text(
+                      _errorMessage!,
+                      style: GoogleFonts.rubik(color: Colors.red, fontSize: 16),
+                    ),
+                  )
+                : ListView.builder(
+                    padding: const EdgeInsets.all(16),
+                    itemCount: _phrases.length,
+                    itemBuilder: (context, index) {
+                      final phrase = _phrases[index];
+                      return GestureDetector(
+                        onTap: () => _showUrgencyBottomSheet(phrase),
+                        child: _buildPhraseCard(phrase),
+                      );
+                    },
+                  ),
           ),
         ],
       ),
@@ -340,8 +336,10 @@ class _PhrasesScreenState extends State<PhrasesScreen> {
       decoration: BoxDecoration(
         color: Colors.white, // ✅ card putih
         borderRadius: BorderRadius.circular(12),
-        border:
-            Border.all(color: Colors.grey.shade300, width: 1), // ✅ border tipis
+        border: Border.all(
+          color: Colors.grey.shade300,
+          width: 1,
+        ), // ✅ border tipis
       ),
       child: Row(
         children: [

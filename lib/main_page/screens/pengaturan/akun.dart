@@ -44,7 +44,7 @@ class _AkunPageState extends State<AkunPage> {
 
       // Ganti localhost jika menggunakan emulator
       final response = await http.get(
-        Uri.parse("http:localhost:5000/api/auth/get-auth"),
+        Uri.parse("https://api.dipoassist.cloud/api/auth/get-auth"),
         headers: {
           "Authorization": "Bearer $token",
           "Content-Type": "application/json",
@@ -93,7 +93,7 @@ class _AkunPageState extends State<AkunPage> {
       }
 
       final response = await http.put(
-        Uri.parse("http:localhost:5000/api/auth/update-auth"),
+        Uri.parse("https://api.dipoassist.cloud/api/auth/update-auth"),
         headers: {
           "Authorization": "Bearer $token",
           "Content-Type": "application/json",

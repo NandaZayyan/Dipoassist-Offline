@@ -4,7 +4,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 class AuthService {
   static const storage = FlutterSecureStorage();
-  static const String baseUrl = "http://localhost:5000/api/auth";
+  static const String baseUrl = "https://api.dipoassist.cloud/api/auth";
 
   static String? _token;
   static Map<String, dynamic>? _user;
