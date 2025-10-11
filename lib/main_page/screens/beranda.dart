@@ -1,6 +1,8 @@
 import 'dart:convert';
+import 'package:dipoassist/main_page/screens/gambarinteraktif.dart';
 import 'package:dipoassist/main_page/screens/phrases.dart';
 import 'package:dipoassist/main_page/screens/schedules.dart';
+import 'package:dipoassist/main_page/screens/create-laporan.dart'; // ✅ Tambahkan import ini
 import 'package:dipoassist/main_page/widget/navigation.dart';
 import 'package:dipoassist/services/auth_service.dart';
 import 'package:flutter/material.dart';
@@ -19,35 +21,33 @@ class _BerandaState extends State<Beranda> {
   late Future<Map<String, dynamic>?> _userFuture;
   WebSocketChannel? _channel;
   String _prediction = "Menunggu prediksi...";
-
-  /// simpan data numerik untuk grafik
   List<double> _predictionHistory = [];
 
   @override
   void initState() {
     super.initState();
     _userFuture = AuthService.getUser();
+    _initWebSocket();
+  }
 
+  void _initWebSocket() {
     _channel = WebSocketChannel.connect(
       Uri.parse("wss://api.dipoassist.cloud"),
     );
 
-    // listen data dari server
     _channel!.stream.listen(
       (message) {
         setState(() {
           try {
             final decoded = jsonDecode(message.toString());
-
             _prediction =
                 decoded["prediction"]?["predicted_label"] ?? "Tidak diketahui";
 
-            // === Ambil features untuk grafik ===
             final features = decoded["data"]?["features"];
             if (features is List) {
               _predictionHistory = features
                   .map((e) => double.tryParse(e.toString()) ?? 0.0)
-                  .take(50) // maksimal 50 titik biar ringan
+                  .take(50)
                   .toList();
             }
           } catch (e) {
@@ -56,14 +56,10 @@ class _BerandaState extends State<Beranda> {
         });
       },
       onError: (error) {
-        setState(() {
-          _prediction = "Terjadi error koneksi: $error";
-        });
+        setState(() => _prediction = "Terjadi error koneksi: $error");
       },
       onDone: () {
-        setState(() {
-          _prediction = "Koneksi WebSocket ditutup";
-        });
+        setState(() => _prediction = "Koneksi WebSocket ditutup");
       },
     );
   }
@@ -93,48 +89,32 @@ class _BerandaState extends State<Beranda> {
               ),
             ),
           ),
-
           SafeArea(
             child: SingleChildScrollView(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 24.0),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Header
-                    FutureBuilder<Map<String, dynamic>?>(
-                      future: _userFuture,
-                      builder: (context, snapshot) {
-                        if (snapshot.connectionState ==
-                            ConnectionState.waiting) {
-                          return const Padding(
-                            padding: EdgeInsets.all(16.0),
-                            child: CircularProgressIndicator(
-                              color: Colors.white,
-                            ),
-                          );
-                        }
+              padding: const EdgeInsets.symmetric(horizontal: 24.0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  FutureBuilder<Map<String, dynamic>?>(
+                    future: _userFuture,
+                    builder: (context, snapshot) {
+                      if (snapshot.connectionState == ConnectionState.waiting) {
+                        return const Padding(
+                          padding: EdgeInsets.all(16.0),
+                          child: CircularProgressIndicator(color: Colors.white),
+                        );
+                      }
 
-                        if (!snapshot.hasData) {
-                          return _buildCustomHeader(name: "User");
-                        }
-
-                        final user = snapshot.data!;
-                        final name = user["name"] ?? "User";
-                        return _buildCustomHeader(name: name);
-                      },
-                    ),
-                    const SizedBox(height: 20),
-
-                    // Kartu Prediksi
-                    _buildPredictionCard(),
-                    const SizedBox(height: 30),
-
-                    // Tombol aksi cepat
-                    _buildActionButtons(context),
-                    const SizedBox(height: 30),
-                  ],
-                ),
+                      final name = snapshot.data?["name"] ?? "User";
+                      return _buildHeader(name);
+                    },
+                  ),
+                  const SizedBox(height: 20),
+                  _buildPredictionCard(),
+                  const SizedBox(height: 30),
+                  _buildActionButtons(context),
+                  const SizedBox(height: 30),
+                ],
               ),
             ),
           ),
@@ -143,8 +123,8 @@ class _BerandaState extends State<Beranda> {
     );
   }
 
-  // Header
-  Widget _buildCustomHeader({required String name}) {
+  // === Header ===
+  Widget _buildHeader(String name) {
     return Padding(
       padding: const EdgeInsets.only(top: 16.0),
       child: Row(
@@ -187,76 +167,71 @@ class _BerandaState extends State<Beranda> {
     );
   }
 
-  // --- Kartu Prediksi realtime ---
+  // === Kartu Prediksi ===
   Widget _buildPredictionCard() {
     return Card(
       elevation: 8,
       shadowColor: Colors.black.withOpacity(0.2),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(32)),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(32),
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 24.0, horizontal: 16),
-          width: double.infinity,
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(32),
           color: Colors.white,
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              // === Grafik Line Chart ===
-              SizedBox(
-                height: 150,
-                child: LineChart(
-                  LineChartData(
-                    gridData: FlGridData(show: true),
-                    titlesData: FlTitlesData(show: false),
-                    borderData: FlBorderData(show: false),
-                    lineBarsData: [
-                      LineChartBarData(
-                        isCurved: true,
-                        color: const Color(0xFF00A795),
-                        barWidth: 3,
-                        dotData: FlDotData(show: false),
-                        belowBarData: BarAreaData(
-                          show: true,
-                          color: const Color(0xFF00A795).withOpacity(0.2),
-                        ),
-                        spots: List.generate(
-                          _predictionHistory.length,
-                          (index) => FlSpot(
-                            index.toDouble(),
-                            _predictionHistory[index],
-                          ),
-                        ),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            SizedBox(
+              height: 150,
+              child: LineChart(
+                LineChartData(
+                  gridData: FlGridData(show: true),
+                  titlesData: FlTitlesData(show: false),
+                  borderData: FlBorderData(show: false),
+                  lineBarsData: [
+                    LineChartBarData(
+                      isCurved: true,
+                      color: const Color(0xFF00A795),
+                      barWidth: 3,
+                      dotData: FlDotData(show: false),
+                      belowBarData: BarAreaData(
+                        show: true,
+                        color: const Color(0xFF00A795).withOpacity(0.2),
                       ),
-                    ],
-                  ),
+                      spots: List.generate(
+                        _predictionHistory.length,
+                        (index) =>
+                            FlSpot(index.toDouble(), _predictionHistory[index]),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(height: 16),
-
-              // === Teks prediksi ===
-              Text(
-                'Prediksi Kata:',
-                style: GoogleFonts.rubik(fontSize: 14, color: Colors.grey),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              'Prediksi Kata:',
+              style: GoogleFonts.rubik(fontSize: 14, color: Colors.grey),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              _prediction,
+              style: GoogleFonts.rubik(
+                fontSize: 24,
+                fontWeight: FontWeight.bold,
+                color: Colors.black87,
               ),
-              const SizedBox(height: 4),
-              Text(
-                _prediction,
-                style: GoogleFonts.rubik(
-                  fontSize: 24,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.black87,
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
   }
 
+  // === Tombol Aksi Cepat ===
   Widget _buildActionButtons(BuildContext context) {
-    final actionButtons = [
+    final actions = [
       {
         "icon": Icons.bar_chart_rounded,
         "label": "Riwayat Sinyal",
@@ -270,50 +245,22 @@ class _BerandaState extends State<Beranda> {
         },
       },
       {
-        "icon": Icons.warning_amber_rounded,
-        "label": "Laporkan Masalah",
-        "onTap": () {
-          Navigator.of(context).pushAndRemoveUntil(
-            MaterialPageRoute(
-              builder: (_) => const NavigationPage(initialIndex: 2),
-            ),
-            (route) => false,
-          );
-        },
-      },
-      {
         "icon": Icons.tune_rounded,
         "label": "Pilih Kata / Frasa",
         "onTap": () {
-          Navigator.of(
+          Navigator.push(
             context,
-          ).push(MaterialPageRoute(builder: (_) => const PhrasesScreen()));
+            MaterialPageRoute(builder: (_) => const PhrasesScreen()),
+          );
         },
       },
       {
         "icon": Icons.image_outlined,
         "label": "Gambar Interaktif",
         "onTap": () {
-          showDialog(
-            context: context,
-            builder: (_) => AlertDialog(
-              title: const Text("Gambar Interaktif"),
-              content: SizedBox(
-                height: 200,
-                child: Center(
-                  child: Text(
-                    "Di sini nanti bisa tampil gambar interaktif",
-                    textAlign: TextAlign.center,
-                  ),
-                ),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(context),
-                  child: const Text("Tutup"),
-                ),
-              ],
-            ),
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const GambarInteraktif()),
           );
         },
       },
@@ -321,9 +268,20 @@ class _BerandaState extends State<Beranda> {
         "icon": Icons.schedule,
         "label": "Jadwal Terapi",
         "onTap": () {
-          Navigator.of(
+          Navigator.push(
             context,
-          ).push(MaterialPageRoute(builder: (_) => const SchedulesScreen()));
+            MaterialPageRoute(builder: (_) => const SchedulesScreen()),
+          );
+        },
+      },
+      {
+        "icon": Icons.report_problem_rounded,
+        "label": "Laporkan Masalah",
+        "onTap": () {
+          Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const TambahLaporanPage()),
+          );
         },
       },
     ];
@@ -331,50 +289,41 @@ class _BerandaState extends State<Beranda> {
     return GridView.count(
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
-      crossAxisCount: 3, // 3 kolom
-      mainAxisSpacing: 0.5, // jarak vertikal lebih kecil
-      crossAxisSpacing: 16, // jarak horizontal tetap
-      childAspectRatio: 0.9, // agak memendek biar kotak lebih proporsional
-      children: actionButtons.map((btn) {
-        return _buildActionButton(
-          icon: btn["icon"] as IconData,
-          label: btn["label"] as String,
+      crossAxisCount: 3,
+      mainAxisSpacing: 8,
+      crossAxisSpacing: 16,
+      childAspectRatio: 0.9,
+      children: actions.map((btn) {
+        return GestureDetector(
           onTap: btn["onTap"] as VoidCallback,
+          child: Column(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: Colors.grey[200],
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  btn["icon"] as IconData,
+                  color: const Color(0xFF00A795),
+                  size: 28,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                btn["label"] as String,
+                textAlign: TextAlign.center,
+                style: GoogleFonts.rubik(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                  color: Colors.black54,
+                ),
+              ),
+            ],
+          ),
         );
       }).toList(),
-    );
-  }
-
-  // Tombol aksi
-  Widget _buildActionButton({
-    required IconData icon,
-    required String label,
-    required VoidCallback onTap,
-  }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Column(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: Colors.grey[200],
-              shape: BoxShape.circle,
-            ),
-            child: Icon(icon, color: const Color(0xFF00A795), size: 28),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            label,
-            textAlign: TextAlign.center,
-            style: GoogleFonts.rubik(
-              fontSize: 12,
-              fontWeight: FontWeight.w500,
-              color: Colors.black54,
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

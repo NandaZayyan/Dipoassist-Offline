@@ -79,7 +79,6 @@ class _SchedulesScreenState extends State<SchedulesScreen> {
     }).toList();
   }
 
-  // ambil tanggal2 yg punya jadwal
   Map<DateTime, List> get _events {
     Map<DateTime, List> events = {};
     for (var schedule in _schedules) {
@@ -186,10 +185,8 @@ class _SchedulesScreenState extends State<SchedulesScreen> {
                     final schedule = _schedules[index];
                     return GestureDetector(
                       onTap: () {
-                        Navigator.pop(context); // Tutup drawer dulu
-                        _showScheduleDialog(
-                          schedule,
-                        ); // Tampilkan pop-up detail
+                        Navigator.pop(context);
+                        _showScheduleDialog(schedule);
                       },
                       child: _buildScheduleCard(schedule),
                     );
@@ -276,161 +273,171 @@ class _SchedulesScreenState extends State<SchedulesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.white,
-      body: Column(
-        children: [
-          // Header
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
-            decoration: const BoxDecoration(
-              color: Colors.white,
-              border: Border(
-                bottom: BorderSide(color: Colors.grey, width: 0.3),
-              ),
-            ),
-            child: Row(
-              children: [
-                GestureDetector(
-                  onTap: () => Navigator.pop(context),
-                  child: const Icon(Icons.arrow_back_ios, color: Colors.black),
+    return SafeArea(
+      // 🔹 Tambahan penting agar tidak terpotong
+      child: Scaffold(
+        backgroundColor: Colors.white,
+        body: Column(
+          children: [
+            // Header
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                border: Border(
+                  bottom: BorderSide(color: Colors.grey, width: 0.3),
                 ),
-                const Spacer(),
-                Text(
-                  "Jadwal Terapi",
-                  style: GoogleFonts.rubik(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.black,
-                  ),
-                ),
-                const Spacer(),
-              ],
-            ),
-          ),
-
-          // Calendar
-          TableCalendar(
-            firstDay: DateTime.utc(2023, 1, 1),
-            lastDay: DateTime.utc(2030, 12, 31),
-            focusedDay: _focusedDate,
-            selectedDayPredicate: (day) => isSameDay(_selectedDate, day),
-            eventLoader: (day) {
-              return _events[DateTime(day.year, day.month, day.day)] ?? [];
-            },
-            onDaySelected: (selectedDay, focusedDay) {
-              setState(() {
-                _selectedDate = selectedDay;
-                _focusedDate = focusedDay;
-              });
-            },
-            calendarStyle: const CalendarStyle(
-              todayDecoration: BoxDecoration(
-                color: Color(0xFF00A795),
-                shape: BoxShape.circle,
               ),
-              selectedDecoration: BoxDecoration(
-                color: Color(0xFF00A795),
-                shape: BoxShape.circle,
-              ),
-              markerDecoration: BoxDecoration(
-                color: Colors.black87,
-                shape: BoxShape.circle,
-              ),
-              markersMaxCount: 1,
-            ),
-          ),
-
-          // Body
-          Expanded(
-            child: _isLoading
-                ? const Center(
-                    child: CircularProgressIndicator(color: Color(0xFF00A795)),
-                  )
-                : _errorMessage != null
-                ? Center(
-                    child: Text(
-                      _errorMessage!,
-                      style: GoogleFonts.rubik(color: Colors.red, fontSize: 16),
+              child: Row(
+                children: [
+                  GestureDetector(
+                    onTap: () => Navigator.pop(context),
+                    child: const Icon(
+                      Icons.arrow_back_ios,
+                      color: Colors.black,
                     ),
-                  )
-                : Column(
-                    children: [
-                      // Card Semua Jadwal
-                      Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: GestureDetector(
-                          onTap: _showAllSchedulesDrawer,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              vertical: 16,
-                              horizontal: 20,
-                            ),
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              border: Border.all(
-                                color: Colors.grey.shade300,
-                                width: 1,
+                  ),
+                  const Spacer(),
+                  Text(
+                    "Jadwal Terapi",
+                    style: GoogleFonts.rubik(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.black,
+                    ),
+                  ),
+                  const Spacer(),
+                ],
+              ),
+            ),
+
+            // Calendar
+            TableCalendar(
+              firstDay: DateTime.utc(2023, 1, 1),
+              lastDay: DateTime.utc(2030, 12, 31),
+              focusedDay: _focusedDate,
+              selectedDayPredicate: (day) => isSameDay(_selectedDate, day),
+              eventLoader: (day) =>
+                  _events[DateTime(day.year, day.month, day.day)] ?? [],
+              onDaySelected: (selectedDay, focusedDay) {
+                setState(() {
+                  _selectedDate = selectedDay;
+                  _focusedDate = focusedDay;
+                });
+              },
+              calendarStyle: const CalendarStyle(
+                todayDecoration: BoxDecoration(
+                  color: Color(0xFF00A795),
+                  shape: BoxShape.circle,
+                ),
+                selectedDecoration: BoxDecoration(
+                  color: Color(0xFF00A795),
+                  shape: BoxShape.circle,
+                ),
+                markerDecoration: BoxDecoration(
+                  color: Colors.black87,
+                  shape: BoxShape.circle,
+                ),
+                markersMaxCount: 1,
+              ),
+            ),
+
+            // Body
+            Expanded(
+              child: _isLoading
+                  ? const Center(
+                      child: CircularProgressIndicator(
+                        color: Color(0xFF00A795),
+                      ),
+                    )
+                  : _errorMessage != null
+                  ? Center(
+                      child: Text(
+                        _errorMessage!,
+                        style: GoogleFonts.rubik(
+                          color: Colors.red,
+                          fontSize: 16,
+                        ),
+                      ),
+                    )
+                  : Column(
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: GestureDetector(
+                            onTap: _showAllSchedulesDrawer,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                vertical: 16,
+                                horizontal: 20,
                               ),
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Row(
-                              children: [
-                                const Icon(
-                                  Icons.list_alt,
-                                  color: Color(0xFF00A795),
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                border: Border.all(
+                                  color: Colors.grey.shade300,
+                                  width: 1,
                                 ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Text(
-                                    "Lihat Semua Jadwal",
-                                    style: GoogleFonts.rubik(
-                                      fontSize: 16,
-                                      fontWeight: FontWeight.w500,
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Row(
+                                children: [
+                                  const Icon(
+                                    Icons.list_alt,
+                                    color: Color(0xFF00A795),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Text(
+                                      "Lihat Semua Jadwal",
+                                      style: GoogleFonts.rubik(
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w500,
+                                      ),
                                     ),
                                   ),
-                                ),
-                                const Icon(
-                                  Icons.arrow_upward,
-                                  color: Colors.grey,
-                                  size: 18,
-                                ),
-                              ],
+                                  const Icon(
+                                    Icons.arrow_upward,
+                                    color: Colors.grey,
+                                    size: 18,
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         ),
-                      ),
 
-                      // Daftar Jadwal Harian
-                      Expanded(
-                        child: _filteredSchedules.isEmpty
-                            ? Center(
-                                child: Text(
-                                  "Tidak ada jadwal pada tanggal ini",
-                                  style: GoogleFonts.rubik(
-                                    fontSize: 16,
-                                    color: Colors.grey,
+                        // 🔹 Daftar Jadwal Harian
+                        Expanded(
+                          child: _filteredSchedules.isEmpty
+                              ? Center(
+                                  child: Text(
+                                    "Tidak ada jadwal pada tanggal ini",
+                                    style: GoogleFonts.rubik(
+                                      fontSize: 16,
+                                      color: Colors.grey,
+                                    ),
                                   ),
+                                )
+                              : ListView.builder(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 16,
+                                  ),
+                                  itemCount: _filteredSchedules.length,
+                                  itemBuilder: (context, index) {
+                                    final schedule = _filteredSchedules[index];
+                                    return GestureDetector(
+                                      onTap: () =>
+                                          _showScheduleDialog(schedule),
+                                      child: _buildScheduleCard(schedule),
+                                    );
+                                  },
                                 ),
-                              )
-                            : ListView.builder(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 16,
-                                ),
-                                itemCount: _filteredSchedules.length,
-                                itemBuilder: (context, index) {
-                                  final schedule = _filteredSchedules[index];
-                                  return GestureDetector(
-                                    onTap: () => _showScheduleDialog(schedule),
-                                    child: _buildScheduleCard(schedule),
-                                  );
-                                },
-                              ),
-                      ),
-                    ],
-                  ),
-          ),
-        ],
+                        ),
+                      ],
+                    ),
+            ),
+          ],
+        ),
       ),
     );
   }

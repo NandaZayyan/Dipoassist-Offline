@@ -87,7 +87,7 @@ class _PhrasesScreenState extends State<PhrasesScreen> {
             ),
           ),
         );
-        _fetchPhrases(); // refresh list
+        _fetchPhrases();
       } else {
         final data = jsonDecode(response.body);
         ScaffoldMessenger.of(context).showSnackBar(
@@ -156,8 +156,6 @@ class _PhrasesScreenState extends State<PhrasesScreen> {
                     ),
                   ),
                   const SizedBox(height: 20),
-
-                  // Pilihan chip
                   Row(
                     children: [
                       Expanded(
@@ -201,7 +199,6 @@ class _PhrasesScreenState extends State<PhrasesScreen> {
                       ),
                     ],
                   ),
-
                   const SizedBox(height: 24),
                   SizedBox(
                     width: double.infinity,
@@ -218,7 +215,7 @@ class _PhrasesScreenState extends State<PhrasesScreen> {
                       onPressed: selectedValue == null
                           ? null
                           : () async {
-                              Navigator.pop(context); // tutup bottomsheet
+                              Navigator.pop(context);
                               await _saveUrgency(
                                 phrase["id"].toString(),
                                 selectedValue!,
@@ -246,64 +243,75 @@ class _PhrasesScreenState extends State<PhrasesScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white, // ✅ putih bersih
-      body: Column(
-        children: [
-          // Custom Header
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
-            decoration: const BoxDecoration(
-              color: Colors.white,
-              border: Border(
-                bottom: BorderSide(color: Colors.grey, width: 0.3),
+      backgroundColor: Colors.white,
+      body: SafeArea(
+        // ✅ Tambahkan SafeArea di sini
+        child: Column(
+          children: [
+            // ✅ Header tidak akan terpotong lagi
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                border: Border(
+                  bottom: BorderSide(color: Colors.grey, width: 0.3),
+                ),
+              ),
+              child: Row(
+                children: [
+                  GestureDetector(
+                    onTap: () => Navigator.pop(context),
+                    child: const Icon(
+                      Icons.arrow_back_ios,
+                      color: Colors.black,
+                    ),
+                  ),
+                  const Spacer(),
+                  Text(
+                    "Pilih Frasa",
+                    style: GoogleFonts.rubik(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.black,
+                    ),
+                  ),
+                  const Spacer(),
+                ],
               ),
             ),
-            child: Row(
-              children: [
-                GestureDetector(
-                  onTap: () => Navigator.pop(context),
-                  child: const Icon(Icons.arrow_back_ios, color: Colors.black),
-                ),
-                const Spacer(),
-                Text(
-                  "Pilih Frasa",
-                  style: GoogleFonts.rubik(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.black,
-                  ),
-                ),
-                const Spacer(),
-              ],
-            ),
-          ),
 
-          // Body
-          Expanded(
-            child: _isLoading
-                ? const Center(
-                    child: CircularProgressIndicator(color: Color(0xFF00A795)),
-                  )
-                : _errorMessage != null
-                ? Center(
-                    child: Text(
-                      _errorMessage!,
-                      style: GoogleFonts.rubik(color: Colors.red, fontSize: 16),
+            // ✅ Body tetap fleksibel
+            Expanded(
+              child: _isLoading
+                  ? const Center(
+                      child: CircularProgressIndicator(
+                        color: Color(0xFF00A795),
+                      ),
+                    )
+                  : _errorMessage != null
+                  ? Center(
+                      child: Text(
+                        _errorMessage!,
+                        style: GoogleFonts.rubik(
+                          color: Colors.red,
+                          fontSize: 16,
+                        ),
+                      ),
+                    )
+                  : ListView.builder(
+                      padding: const EdgeInsets.all(16),
+                      itemCount: _phrases.length,
+                      itemBuilder: (context, index) {
+                        final phrase = _phrases[index];
+                        return GestureDetector(
+                          onTap: () => _showUrgencyBottomSheet(phrase),
+                          child: _buildPhraseCard(phrase),
+                        );
+                      },
                     ),
-                  )
-                : ListView.builder(
-                    padding: const EdgeInsets.all(16),
-                    itemCount: _phrases.length,
-                    itemBuilder: (context, index) {
-                      final phrase = _phrases[index];
-                      return GestureDetector(
-                        onTap: () => _showUrgencyBottomSheet(phrase),
-                        child: _buildPhraseCard(phrase),
-                      );
-                    },
-                  ),
-          ),
-        ],
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -334,12 +342,9 @@ class _PhrasesScreenState extends State<PhrasesScreen> {
       margin: const EdgeInsets.only(bottom: 14),
       padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 20),
       decoration: BoxDecoration(
-        color: Colors.white, // ✅ card putih
+        color: Colors.white,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: Colors.grey.shade300,
-          width: 1,
-        ), // ✅ border tipis
+        border: Border.all(color: Colors.grey.shade300, width: 1),
       ),
       child: Row(
         children: [

@@ -70,10 +70,6 @@ class _NavigationPageState extends State<NavigationPage> {
               label: 'Riwayat',
             ),
             BottomNavigationBarItem(
-              icon: Icon(Icons.report),
-              label: 'Laporkan',
-            ),
-            BottomNavigationBarItem(
               icon: Icon(Icons.settings),
               label: 'Pengaturan',
             ),

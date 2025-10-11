@@ -13,6 +13,8 @@ class DipoAssist extends StatelessWidget {
   Widget build(BuildContext context) {
     return MaterialApp(
       title: 'dipoassist',
+      debugShowCheckedModeBanner:
+          false, // <-- ini untuk hilangkan tulisan DEBUG
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF00A795)),
         useMaterial3: true,
