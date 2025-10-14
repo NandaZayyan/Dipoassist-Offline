@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'package:dipoassist/main_page/screens/gambarinteraktif.dart';
 import 'package:dipoassist/main_page/screens/phrases.dart';
 import 'package:dipoassist/main_page/screens/schedules.dart';
-import 'package:dipoassist/main_page/screens/create-laporan.dart'; // ✅ Tambahkan import ini
+import 'package:dipoassist/main_page/screens/create_laporan.dart';
 import 'package:dipoassist/main_page/widget/navigation.dart';
 import 'package:dipoassist/services/auth_service.dart';
 import 'package:flutter/material.dart';
@@ -30,6 +30,7 @@ class _BerandaState extends State<Beranda> {
     _initWebSocket();
   }
 
+  // === WebSocket Handler ===
   void _initWebSocket() {
     _channel = WebSocketChannel.connect(
       Uri.parse("wss://api.dipoassist.cloud"),
@@ -37,6 +38,7 @@ class _BerandaState extends State<Beranda> {
 
     _channel!.stream.listen(
       (message) {
+        if (!mounted) return;
         setState(() {
           try {
             final decoded = jsonDecode(message.toString());
@@ -56,10 +58,15 @@ class _BerandaState extends State<Beranda> {
         });
       },
       onError: (error) {
+        if (!mounted) return;
         setState(() => _prediction = "Terjadi error koneksi: $error");
       },
       onDone: () {
-        setState(() => _prediction = "Koneksi WebSocket ditutup");
+        if (!mounted) return;
+        setState(() => _prediction = "Koneksi WebSocket ditutup. Menghubungkan ulang...");
+        Future.delayed(const Duration(seconds: 5), () {
+          if (mounted) _initWebSocket();
+        });
       },
     );
   }
@@ -134,9 +141,9 @@ class _BerandaState extends State<Beranda> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Selamat Datang,',
+                'Selamat datang,',
                 style: GoogleFonts.rubik(
-                  fontSize: 18,
+                  fontSize: 22,
                   fontWeight: FontWeight.w500,
                   color: Colors.white,
                 ),
@@ -144,7 +151,7 @@ class _BerandaState extends State<Beranda> {
               Text(
                 name,
                 style: GoogleFonts.rubik(
-                  fontSize: 20,
+                  fontSize: 30,
                   fontWeight: FontWeight.bold,
                   color: Colors.white,
                 ),
@@ -154,12 +161,21 @@ class _BerandaState extends State<Beranda> {
           IconButton(
             icon: const Icon(Icons.settings, color: Colors.white, size: 28),
             onPressed: () {
-              Navigator.of(context).pushAndRemoveUntil(
-                MaterialPageRoute(
-                  builder: (_) => const NavigationPage(initialIndex: 3),
-                ),
-                (route) => false,
-              );
+              if (NavigationPage.navKey.currentState != null) {
+                // Ganti tab ke index 2 tanpa membuka halaman baru
+                NavigationPage.navKey.currentState!.changeTab(2);
+              } else {
+                // Kalau belum aktif (misal user baru dari login/landing)
+                Navigator.pushReplacement(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => NavigationPage(
+                      key: NavigationPage.navKey,
+                      initialIndex: 2,
+                    ),
+                  ),
+                );
+              }
             },
           ),
         ],
@@ -230,100 +246,116 @@ class _BerandaState extends State<Beranda> {
   }
 
   // === Tombol Aksi Cepat ===
-  Widget _buildActionButtons(BuildContext context) {
-    final actions = [
-      {
-        "icon": Icons.bar_chart_rounded,
-        "label": "Riwayat Sinyal",
-        "onTap": () {
-          Navigator.of(context).pushAndRemoveUntil(
-            MaterialPageRoute(
-              builder: (_) => const NavigationPage(initialIndex: 1),
-            ),
-            (route) => false,
-          );
-        },
-      },
-      {
-        "icon": Icons.tune_rounded,
-        "label": "Pilih Kata / Frasa",
-        "onTap": () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const PhrasesScreen()),
-          );
-        },
-      },
-      {
-        "icon": Icons.image_outlined,
-        "label": "Gambar Interaktif",
-        "onTap": () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const GambarInteraktif()),
-          );
-        },
-      },
-      {
-        "icon": Icons.schedule,
-        "label": "Jadwal Terapi",
-        "onTap": () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const SchedulesScreen()),
-          );
-        },
-      },
-      {
-        "icon": Icons.report_problem_rounded,
-        "label": "Laporkan Masalah",
-        "onTap": () {
-          Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const TambahLaporanPage()),
-          );
-        },
-      },
-    ];
+// === Tombol Aksi Cepat ===
+Widget _buildActionButtons(BuildContext context) {
+  final actions = [
+    {
+      "icon": Icons.tune_rounded,
+      "label": "Pilih Kata / Frasa",
+      "onTap": () => Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const PhrasesScreen()),
+      ),
+    },
+    {
+      "icon": Icons.image_outlined,
+      "label": "Gambar Interaktif",
+      "onTap": () => Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const GambarInteraktif()),
+      ),
+    },
+    {
+      "icon": Icons.schedule,
+      "label": "Jadwal Terapi",
+      "onTap": () => Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const SchedulesScreen()),
+      ),
+    },
+    {
+      "icon": Icons.report_problem_rounded,
+      "label": "Laporkan Masalah",
+      "onTap": () => Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const TambahLaporanPage()),
+      ),
+    },
+  ];
 
-    return GridView.count(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      crossAxisCount: 3,
-      mainAxisSpacing: 8,
-      crossAxisSpacing: 16,
-      childAspectRatio: 0.9,
-      children: actions.map((btn) {
-        return GestureDetector(
-          onTap: btn["onTap"] as VoidCallback,
-          child: Column(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: Colors.grey[200],
-                  shape: BoxShape.circle,
+  return Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 12.0),
+    child: Column(
+      children: [
+        // 🔹 Baris pertama: 3 ikon
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+          children: actions.take(3).map((btn) {
+            return _buildActionButton(
+              icon: btn["icon"] as IconData,
+              label: btn["label"] as String,
+              onTap: btn["onTap"] as VoidCallback,
+            );
+          }).toList(),
+        ),
+        const SizedBox(height: 24),
+        // 🔹 Baris kedua: 1 ikon di tengah
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            _buildActionButton(
+              icon: actions.last["icon"] as IconData,
+              label: actions.last["label"] as String,
+              onTap: actions.last["onTap"] as VoidCallback,
+            ),
+          ],
+        ),
+      ],
+    ),
+  );
+}
+
+  Widget _buildActionButton({
+    required IconData icon,
+    required String label,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            padding: const EdgeInsets.all(24), // 🔸 lebih besar
+            decoration: BoxDecoration(
+              color: Colors.grey[100],
+              shape: BoxShape.circle,
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withOpacity(0.05),
+                  blurRadius: 6,
+                  offset: const Offset(0, 3),
                 ),
-                child: Icon(
-                  btn["icon"] as IconData,
-                  color: const Color(0xFF00A795),
-                  size: 28,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                btn["label"] as String,
-                textAlign: TextAlign.center,
-                style: GoogleFonts.rubik(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
-                  color: Colors.black54,
-                ),
-              ),
-            ],
+              ],
+            ),
+            child: Icon(
+              icon,
+              color: const Color(0xFF00A795),
+              size: 36, // 🔸 diperbesar
+            ),
           ),
-        );
-      }).toList(),
+          const SizedBox(height: 8),
+          Text(
+            label,
+            textAlign: TextAlign.center,
+            style: GoogleFonts.rubik(
+              fontSize: 13,
+              fontWeight: FontWeight.w500,
+              color: Colors.black87,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

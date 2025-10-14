@@ -4,7 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 
 class SignalHistory {
   final String activity; // judul aktivitas
-  final String description; // detail
+  final String description; // detail aktivitas
   final DateTime createdAt;
 
   SignalHistory({
@@ -22,7 +22,7 @@ class RiwayatPage extends StatefulWidget {
 }
 
 class _RiwayatPageState extends State<RiwayatPage> {
-  List<SignalHistory> _historyList = [];
+  final List<SignalHistory> _historyList = [];
 
   @override
   void initState() {
@@ -30,8 +30,9 @@ class _RiwayatPageState extends State<RiwayatPage> {
     _loadDummyData();
   }
 
+  // === Contoh Dummy Data ===
   void _loadDummyData() {
-    _historyList = [
+    _historyList.addAll([
       SignalHistory(
         activity: "Panggil Dokter",
         description: "Memanggil dokter karena demam tinggi.",
@@ -52,10 +53,11 @@ class _RiwayatPageState extends State<RiwayatPage> {
         description: "Istirahat sejenak di kamar tidur.",
         createdAt: DateTime.now().subtract(const Duration(days: 1)),
       ),
-    ];
+    ]);
     setState(() {});
   }
 
+  // === Detail Drawer ===
   void _showSignalDrawer(SignalHistory signal) {
     showModalBottomSheet(
       context: context,
@@ -70,48 +72,49 @@ class _RiwayatPageState extends State<RiwayatPage> {
             bottom: MediaQuery.of(context).viewInsets.bottom,
           ),
           child: SingleChildScrollView(
-            child: Padding(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Center(
-                    child: Container(
-                      width: 50,
-                      height: 5,
-                      decoration: BoxDecoration(
-                        color: Colors.grey[300],
-                        borderRadius: BorderRadius.circular(10),
-                      ),
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Center(
+                  child: Container(
+                    width: 50,
+                    height: 5,
+                    margin: const EdgeInsets.only(bottom: 16),
+                    decoration: BoxDecoration(
+                      color: Colors.grey[300],
+                      borderRadius: BorderRadius.circular(10),
                     ),
                   ),
-                  const SizedBox(height: 16),
-                  Text(
-                    signal.activity,
-                    style: GoogleFonts.rubik(
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                    ),
+                ),
+                Text(
+                  signal.activity,
+                  style: GoogleFonts.rubik(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.black,
                   ),
-                  const SizedBox(height: 12),
-                  Text(
-                    signal.description,
-                    style: GoogleFonts.rubik(
-                      fontSize: 16,
-                      color: Colors.black87,
-                    ),
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  signal.description,
+                  style: GoogleFonts.rubik(
+                    fontSize: 16,
+                    color: Colors.black87,
+                    height: 1.5,
                   ),
-                  const SizedBox(height: 16),
-                  Text(
-                    "Waktu: ${DateFormat('d/M/yy HH:mm').format(signal.createdAt)}",
-                    style: GoogleFonts.rubik(
-                      fontSize: 14,
-                      color: Colors.grey[600],
-                    ),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  "Waktu: ${DateFormat('d/M/yy HH:mm').format(signal.createdAt)}",
+                  style: GoogleFonts.rubik(
+                    fontSize: 14,
+                    color: Colors.grey[600],
                   ),
-                ],
-              ),
+                ),
+                const SizedBox(height: 12),
+              ],
             ),
           ),
         );
@@ -119,17 +122,24 @@ class _RiwayatPageState extends State<RiwayatPage> {
     );
   }
 
+  // === Widget Card Riwayat ===
   Widget _buildSignalCard(SignalHistory signal) {
     return GestureDetector(
       onTap: () => _showSignalDrawer(signal),
       child: Container(
         margin: const EdgeInsets.symmetric(vertical: 8),
-        decoration: BoxDecoration(
-          border: Border.all(color: Colors.grey[300]!, width: 1),
-          borderRadius: BorderRadius.circular(12),
-          color: Colors.white,
-        ),
         padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(12),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black12.withOpacity(0.05),
+              blurRadius: 5,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -143,7 +153,7 @@ class _RiwayatPageState extends State<RiwayatPage> {
               style: GoogleFonts.rubik(
                 fontSize: 16,
                 fontWeight: FontWeight.bold,
-                color: Colors.black,
+                color: const Color(0xFF00A795),
               ),
             ),
             const SizedBox(height: 6),
@@ -151,7 +161,7 @@ class _RiwayatPageState extends State<RiwayatPage> {
               signal.description,
               style: GoogleFonts.rubik(
                 fontSize: 14,
-                color: Colors.grey[600],
+                color: Colors.grey[700],
                 height: 1.4,
               ),
             ),
@@ -161,50 +171,40 @@ class _RiwayatPageState extends State<RiwayatPage> {
     );
   }
 
+  // === Main UI ===
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.white,
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                "Riwayat Sinyal",
-                style: GoogleFonts.rubik(
-                  fontSize: 22,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.black,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                "Catatan aktivitas atau permintaan yang pernah dikirim.",
-                style: GoogleFonts.rubik(fontSize: 14, color: Colors.grey[600]),
-              ),
-              const SizedBox(height: 16),
-              Expanded(
-                child: _historyList.isEmpty
-                    ? Center(
-                        child: Text(
-                          "Belum ada riwayat sinyal",
-                          style: GoogleFonts.rubik(
-                            fontSize: 14,
-                            color: Colors.grey[600],
-                          ),
-                        ),
-                      )
-                    : ListView.builder(
-                        itemCount: _historyList.length,
-                        itemBuilder: (ctx, i) =>
-                            _buildSignalCard(_historyList[i]),
-                      ),
-              ),
-            ],
+      appBar: AppBar(
+        title: Text(
+          "Riwayat Sinyal",
+          style: GoogleFonts.rubik(
+            fontWeight: FontWeight.bold,
+            color: Colors.black,
           ),
         ),
+        centerTitle: true,
+        backgroundColor: Colors.white,
+        elevation: 0,
+      ),
+      body: SafeArea(
+        child: _historyList.isEmpty
+            ? Center(
+                child: Text(
+                  "Belum ada riwayat sinyal",
+                  style: GoogleFonts.rubik(
+                    fontSize: 14,
+                    color: Colors.grey[600],
+                  ),
+                ),
+              )
+            : ListView.builder(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                itemCount: _historyList.length,
+                itemBuilder: (ctx, i) => _buildSignalCard(_historyList[i]),
+              ),
       ),
     );
   }

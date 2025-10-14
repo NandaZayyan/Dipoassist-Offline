@@ -1,5 +1,8 @@
-import 'package:dipoassist/landing_page/widget/navigatonlandingpage.dart';
 import 'package:flutter/material.dart';
+import 'package:dipoassist/main_page/widget/navigation.dart';
+import 'package:dipoassist/landing_page/widget/navigatonlandingpage.dart';
+import 'package:dipoassist/services/auth_service.dart';
+
 
 class Loading extends StatefulWidget {
   const Loading({super.key});
@@ -12,13 +15,31 @@ class _LoadingState extends State<Loading> {
   @override
   void initState() {
     super.initState();
-    Future.delayed(const Duration(seconds: 3), () {
+    _initApp();
+  }
+
+  Future<void> _initApp() async {
+    // tampilkan splash minimal 2-3 detik biar logo sempat kelihatan
+    await Future.delayed(const Duration(seconds: 3));
+
+    final token = await AuthService.getToken();
+    final user = await AuthService.getUser();
+
+    if (!mounted) return;
+
+    if (token != null && user != null) {
+      // User sudah login → langsung ke halaman utama
       Navigator.pushReplacement(
-        // ignore: use_build_context_synchronously
         context,
-        MaterialPageRoute(builder: (context) => const NavigationLandingPage()),
+        MaterialPageRoute(builder: (_) => const NavigationPage()),
       );
-    });
+    } else {
+      // User belum login → lanjut ke landing pages
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(builder: (_) => const NavigationLandingPage()),
+      );
+    }
   }
 
   @override
@@ -59,7 +80,6 @@ class _LoadingState extends State<Loading> {
                 ],
               ),
 
-              // Bagian bawah: credit
               Padding(
                 padding: const EdgeInsets.only(bottom: 20),
                 child: Column(

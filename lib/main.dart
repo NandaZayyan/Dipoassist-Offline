@@ -12,20 +12,27 @@ class DipoAssist extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'dipoassist',
+      title: 'DipoAssist',
       debugShowCheckedModeBanner:
-          false, // <-- ini untuk hilangkan tulisan DEBUG
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF00A795)),
-        useMaterial3: true,
-        textTheme: GoogleFonts.rubikTextTheme(Theme.of(context).textTheme),
-        pageTransitionsTheme: const PageTransitionsTheme(
-          builders: {
-            TargetPlatform.android: CupertinoPageTransitionsBuilder(),
-            TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
-          },
+          false,
+        theme: ThemeData(
+          colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF00A795)),
+          useMaterial3: true,
+
+          // Terapkan Rubik ke seluruh text di aplikasi
+          textTheme: GoogleFonts.rubikTextTheme(),
+
+          // Pastikan semua komponen Flutter (AppBar, TextField, Button) ikut pakai Rubik
+          fontFamily: GoogleFonts.rubik().fontFamily,
+
+          // Transisi halaman halus seperti iOS di semua platform
+          pageTransitionsTheme: const PageTransitionsTheme(
+            builders: {
+              TargetPlatform.android: CupertinoPageTransitionsBuilder(),
+              TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+            },
+          ),
         ),
-      ),
       home: const Loading(),
     );
   }
