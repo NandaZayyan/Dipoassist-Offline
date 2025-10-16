@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "89014024945",
+    "project_id": "dipoassist-notification",
+    "storage_bucket": "dipoassist-notification.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:89014024945:android:f0896e8dd37208f4bac750",
+        "android_client_info": {
+          "package_name": "com.example.dipoassist"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBurKi2RVa38M4TzrzadxlbOyFqapzeJpg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

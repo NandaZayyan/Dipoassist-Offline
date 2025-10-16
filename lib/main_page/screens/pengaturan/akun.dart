@@ -1,8 +1,10 @@
 import 'dart:convert';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
-import 'package:http/http.dart' as http;
 import 'package:google_fonts/google_fonts.dart';
+import 'package:http/http.dart' as http;
+import 'package:image_picker/image_picker.dart';
 
 class AkunPage extends StatefulWidget {
   const AkunPage({super.key});
@@ -17,6 +19,7 @@ class _AkunPageState extends State<AkunPage> {
   bool _isLoading = true;
   String? _errorMessage;
   bool _isSaving = false;
+  File? _selectedImage;
 
   final TextEditingController _nameController = TextEditingController();
   final TextEditingController _emailController = TextEditingController();
@@ -42,7 +45,6 @@ class _AkunPageState extends State<AkunPage> {
         return;
       }
 
-      // Ganti localhost jika menggunakan emulator
       final response = await http.get(
         Uri.parse("https://api.dipoassist.cloud/api/auth/get-auth"),
         headers: {
@@ -76,6 +78,18 @@ class _AkunPageState extends State<AkunPage> {
     }
   }
 
+  Future<void> _pickImage() async {
+    final picker = ImagePicker();
+    final picked = await picker.pickImage(source: ImageSource.gallery);
+
+    if (picked != null) {
+      setState(() {
+        _selectedImage = File(picked.path);
+        _user?["image_url"] = null;
+      });
+    }
+  }
+
   Future<void> _saveChanges() async {
     setState(() => _isSaving = true);
 
@@ -92,19 +106,25 @@ class _AkunPageState extends State<AkunPage> {
         return;
       }
 
-      final response = await http.put(
-        Uri.parse("https://api.dipoassist.cloud/api/auth/update-auth"),
-        headers: {
-          "Authorization": "Bearer $token",
-          "Content-Type": "application/json",
-        },
-        body: json.encode({
-          "name": _nameController.text,
-          "email": _emailController.text,
-          "username": _usernameController.text,
-          "phone_number": _phoneController.text,
-        }),
+      final uri = Uri.parse(
+        "https://api.dipoassist.cloud/api/auth/update-account",
       );
+      final request = http.MultipartRequest("PUT", uri);
+
+      request.headers["Authorization"] = "Bearer $token";
+      request.fields["name"] = _nameController.text;
+      request.fields["email"] = _emailController.text;
+      request.fields["username"] = _usernameController.text;
+      request.fields["phone_number"] = _phoneController.text;
+
+      if (_selectedImage != null) {
+        request.files.add(
+          await http.MultipartFile.fromPath("image_url", _selectedImage!.path),
+        );
+      }
+
+      final streamed = await request.send();
+      final response = await http.Response.fromStream(streamed);
 
       if (response.statusCode == 200) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -113,6 +133,7 @@ class _AkunPageState extends State<AkunPage> {
             backgroundColor: Colors.green,
           ),
         );
+        _fetchUser(); // refresh data setelah update
       } else {
         final body = json.decode(response.body);
         final errorMsg =
@@ -159,8 +180,19 @@ class _AkunPageState extends State<AkunPage> {
     );
   }
 
+  String _getInitials(String fullName) {
+    final parts = fullName.trim().split(" ");
+    if (parts.isEmpty) return "U";
+    if (parts.length == 1) return parts[0][0].toUpperCase();
+    return (parts[0][0] + parts.last[0]).toUpperCase();
+  }
+
   @override
   Widget build(BuildContext context) {
+    final name = _user?["name"] ?? "User";
+    final initials = _getInitials(name);
+    final imageUrl = _user?["image_url"];
+
     return Scaffold(
       backgroundColor: Colors.white,
       body: SafeArea(
@@ -213,14 +245,54 @@ class _AkunPageState extends State<AkunPage> {
                       padding: const EdgeInsets.all(16.0),
                       child: ListView(
                         children: [
-                          Text(
-                            "Edit data akun kamu di bawah ini:",
-                            style: GoogleFonts.rubik(
-                              fontSize: 14,
-                              color: Colors.grey[600],
+                          Center(
+                            child: Stack(
+                              children: [
+                                CircleAvatar(
+                                  radius: 48,
+                                  backgroundColor: Colors.teal.shade100,
+                                  backgroundImage: _selectedImage != null
+                                      ? FileImage(_selectedImage!)
+                                      : (_user?["image_url"] != null
+                                            ? NetworkImage(_user!["image_url"])
+                                            : null),
+                                  child:
+                                      (_selectedImage == null &&
+                                          _user?["image_url"] == null)
+                                      ? Text(
+                                          initials,
+                                          style: GoogleFonts.rubik(
+                                            fontSize: 24,
+                                            fontWeight: FontWeight.bold,
+                                            color: Colors.teal.shade700,
+                                          ),
+                                        )
+                                      : null,
+                                ),
+                                Positioned(
+                                  bottom: 0,
+                                  right: 0,
+                                  child: GestureDetector(
+                                    onTap: _pickImage,
+                                    child: Container(
+                                      padding: const EdgeInsets.all(6.0),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFF00A795),
+                                        borderRadius: BorderRadius.circular(50),
+                                      ),
+                                      child: const Icon(
+                                        Icons.camera_alt,
+                                        color: Colors.white,
+                                        size: 20,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                          const SizedBox(height: 16),
+
+                          const SizedBox(height: 20),
                           TextField(
                             controller: _nameController,
                             decoration: _inputDecoration("Nama"),

@@ -3,6 +3,9 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
+
 import 'package:dipoassist/main_page/widget/navigation.dart';
 import 'package:dipoassist/landing_page/widget/navigatonlandingpage.dart'; // pastikan file ini ada
 
@@ -19,6 +22,7 @@ class _LoginScreenState extends State<LoginScreen> {
   final _storage = const FlutterSecureStorage();
   bool _isLoading = false;
 
+  /// 🔥 Fungsi utama untuk login dan kirim FCM token
   Future<void> _login() async {
     setState(() => _isLoading = true);
 
@@ -35,9 +39,36 @@ class _LoginScreenState extends State<LoginScreen> {
       final data = jsonDecode(response.body);
 
       if (response.statusCode == 200) {
-        await _storage.write(key: "auth_token", value: data["token"]);
-        await _storage.write(key: "user_id", value: data["id"]);
+        final token = data["token"];
+        final userId = data["id"].toString();
 
+        // ✅ Simpan token dan user_id
+        await _storage.write(key: "auth_token", value: token);
+        await _storage.write(key: "user_id", value: userId);
+
+        // ✅ Generate FCM token dari Firebase
+        final fcmToken = await FirebaseMessaging.instance.getToken();
+        debugPrint("🔔 FCM Token: $fcmToken");
+
+        // ✅ Kirim FCM token ke backend
+        if (fcmToken != null) {
+          final fcmResponse = await http.patch(
+            Uri.parse("https://api.dipoassist.cloud/api/users/generate"),
+            headers: {
+              "Content-Type": "application/json",
+              "Authorization": "Bearer $token",
+            },
+            body: jsonEncode({"fcm_token": fcmToken}),
+          );
+
+          if (fcmResponse.statusCode == 200) {
+            debugPrint("✅ FCM token berhasil dikirim ke server");
+          } else {
+            debugPrint("⚠️ Gagal kirim FCM token: ${fcmResponse.body}");
+          }
+        }
+
+        // ✅ Navigasi ke halaman utama
         if (mounted) {
           Navigator.pushReplacement(
             context,
@@ -55,6 +86,7 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
+  /// 🔔 Fungsi untuk menampilkan notifikasi error
   void _showErrorNotif(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -66,6 +98,27 @@ class _LoginScreenState extends State<LoginScreen> {
         duration: const Duration(seconds: 3),
       ),
     );
+  }
+
+  @override
+  void initState() {
+    super.initState();
+
+    // 🔁 Dengarkan jika FCM token berubah dan update ke server
+    FirebaseMessaging.instance.onTokenRefresh.listen((newToken) async {
+      final token = await _storage.read(key: "auth_token");
+      if (token != null) {
+        await http.patch(
+          Uri.parse("https://api.dipoassist.cloud/api/users/generate"),
+          headers: {
+            "Authorization": "Bearer $token",
+            "Content-Type": "application/json",
+          },
+          body: jsonEncode({"fcm_token": newToken}),
+        );
+        debugPrint("🔁 FCM token diperbarui di server: $newToken");
+      }
+    });
   }
 
   @override
@@ -84,20 +137,22 @@ class _LoginScreenState extends State<LoginScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Tombol back di kiri atas
                 IconButton(
-                  icon: const Icon(Icons.arrow_back_ios_new, color: Colors.black87),
+                  icon: const Icon(
+                    Icons.arrow_back_ios_new,
+                    color: Colors.black87,
+                  ),
                   onPressed: () {
                     Navigator.pushReplacement(
                       context,
                       MaterialPageRoute(
-                          builder: (_) => const NavigationLandingPage()),
+                        builder: (_) => const NavigationLandingPage(),
+                      ),
                     );
                   },
                 ),
                 const SizedBox(height: 16),
 
-                // Teks judul besar
                 Text(
                   "Masuk\nSekarang",
                   style: GoogleFonts.rubik(
@@ -108,7 +163,6 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
                 const SizedBox(height: 48),
 
-                // Field Email
                 TextField(
                   controller: _emailController,
                   keyboardType: TextInputType.emailAddress,
@@ -125,7 +179,6 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
                 const SizedBox(height: 16),
 
-                // Field Password
                 TextField(
                   controller: _passwordController,
                   obscureText: true,
@@ -142,7 +195,6 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
                 const SizedBox(height: 8),
 
-                // Lupa password?
                 Align(
                   alignment: Alignment.centerRight,
                   child: TextButton(
@@ -158,7 +210,6 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
                 const SizedBox(height: 24),
 
-                // Tombol Login
                 _isLoading
                     ? const Center(child: CircularProgressIndicator())
                     : SizedBox(
@@ -184,18 +235,15 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                 const SizedBox(height: 32),
 
-                // OR dan link daftar
                 const Center(
-                  child: Text(
-                    "OR",
-                    style: TextStyle(color: Colors.grey),
-                  ),
+                  child: Text("OR", style: TextStyle(color: Colors.grey)),
                 ),
                 const SizedBox(height: 8),
+
                 Center(
                   child: TextButton(
                     onPressed: () {
-                      // TODO: navigasi ke halaman register
+                      // TODO: Navigasi ke halaman register
                     },
                     child: Text.rich(
                       TextSpan(

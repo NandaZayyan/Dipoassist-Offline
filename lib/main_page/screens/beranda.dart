@@ -17,63 +17,94 @@ class Beranda extends StatefulWidget {
   State<Beranda> createState() => _BerandaState();
 }
 
-class _BerandaState extends State<Beranda> {
+class _BerandaState extends State<Beranda> with SingleTickerProviderStateMixin {
   late Future<Map<String, dynamic>?> _userFuture;
   WebSocketChannel? _channel;
   String _prediction = "Menunggu prediksi...";
   List<double> _predictionHistory = [];
+  bool _isConnected = false; // 🔹 status koneksi websocket
+
+  late AnimationController _pulseController;
 
   @override
   void initState() {
     super.initState();
     _userFuture = AuthService.getUser();
     _initWebSocket();
+
+    // 🔹 animasi pulse
+    _pulseController = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 2),
+    )..repeat(reverse: true);
   }
 
-  // === WebSocket Handler ===
-  void _initWebSocket() {
-    _channel = WebSocketChannel.connect(
-      Uri.parse("wss://api.dipoassist.cloud"),
-    );
+  void _initWebSocket() async {
+    try {
+      final uri = Uri.parse("wss://api.dipoassist.cloud");
+      final socket = WebSocketChannel.connect(uri);
 
-    _channel!.stream.listen(
-      (message) {
-        if (!mounted) return;
-        setState(() {
-          try {
-            final decoded = jsonDecode(message.toString());
-            _prediction =
-                decoded["prediction"]?["predicted_label"] ?? "Tidak diketahui";
+      setState(() {
+        _channel = socket;
+        _isConnected = true;
+        _prediction = "Menunggu prediksi..."; // ✅ reset ketika tersambung
+      });
 
-            final features = decoded["data"]?["features"];
-            if (features is List) {
-              _predictionHistory = features
-                  .map((e) => double.tryParse(e.toString()) ?? 0.0)
-                  .take(50)
-                  .toList();
+      socket.stream.listen(
+        (message) {
+          if (!mounted) return;
+          setState(() {
+            try {
+              final decoded = jsonDecode(message.toString());
+              _prediction =
+                  decoded["prediction"]?["predicted_label"] ??
+                  "Tidak diketahui";
+
+              final features = decoded["data"]?["features"];
+              if (features is List) {
+                _predictionHistory = features
+                    .map((e) => double.tryParse(e.toString()) ?? 0.0)
+                    .take(50)
+                    .toList();
+              }
+            } catch (e) {
+              _prediction = "Error parsing data: $e";
             }
-          } catch (e) {
-            _prediction = "Error parsing data: $e";
-          }
-        });
-      },
-      onError: (error) {
-        if (!mounted) return;
-        setState(() => _prediction = "Terjadi error koneksi: $error");
-      },
-      onDone: () {
-        if (!mounted) return;
-        setState(() => _prediction = "Koneksi WebSocket ditutup. Menghubungkan ulang...");
-        Future.delayed(const Duration(seconds: 5), () {
-          if (mounted) _initWebSocket();
-        });
-      },
-    );
+          });
+        },
+        onError: (error) {
+          if (!mounted) return;
+          setState(() {
+            _isConnected = false;
+            _prediction = "Terjadi error koneksi: $error";
+          });
+        },
+        onDone: () {
+          if (!mounted) return;
+          setState(() {
+            _isConnected = false;
+            _prediction = "Koneksi WebSocket ditutup. Menghubungkan ulang...";
+          });
+          Future.delayed(const Duration(seconds: 5), () {
+            if (mounted) _initWebSocket();
+          });
+        },
+      );
+    } catch (e) {
+      setState(() {
+        _isConnected = false;
+        _prediction = "Gagal terhubung ke server: $e";
+      });
+      Future.delayed(const Duration(seconds: 5), () {
+        if (mounted) _initWebSocket();
+      });
+    }
   }
 
   @override
   void dispose() {
     _channel?.sink.close();
+    _pulseController.dispose();
     super.dispose();
   }
 
@@ -162,10 +193,8 @@ class _BerandaState extends State<Beranda> {
             icon: const Icon(Icons.settings, color: Colors.white, size: 28),
             onPressed: () {
               if (NavigationPage.navKey.currentState != null) {
-                // Ganti tab ke index 2 tanpa membuka halaman baru
                 NavigationPage.navKey.currentState!.changeTab(2);
               } else {
-                // Kalau belum aktif (misal user baru dari login/landing)
                 Navigator.pushReplacement(
                   context,
                   MaterialPageRoute(
@@ -183,14 +212,33 @@ class _BerandaState extends State<Beranda> {
     );
   }
 
-  // === Kartu Prediksi ===
+  // === Kartu Prediksi dengan Status Koneksi ===
   Widget _buildPredictionCard() {
+    String statusText;
+    Color statusColor;
+    IconData statusIcon;
+
+    if (_isConnected) {
+      statusText = "Terhubung";
+      statusColor = Colors.green;
+      statusIcon = Icons.wifi_rounded;
+    } else if (_prediction.contains("Menghubungkan") ||
+        _prediction.contains("Gagal")) {
+      statusText = "Menghubungkan ulang...";
+      statusColor = Colors.orange;
+      statusIcon = Icons.wifi_tethering_error_rounded;
+    } else {
+      statusText = "Terputus";
+      statusColor = Colors.red;
+      statusIcon = Icons.wifi_off_rounded;
+    }
+
     return Card(
       elevation: 8,
-      shadowColor: Colors.black.withOpacity(0.2),
+      shadowColor: Colors.black.withOpacity(0.15),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(32)),
       child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
+        padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 16),
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(32),
           color: Colors.white,
@@ -198,6 +246,38 @@ class _BerandaState extends State<Beranda> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
+            // 🔹 Status koneksi (banner atas)
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 500),
+              curve: Curves.easeInOut,
+              padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 14),
+              decoration: BoxDecoration(
+                color: statusColor.withOpacity(0.1),
+                borderRadius: BorderRadius.circular(50),
+                border: Border.all(color: statusColor.withOpacity(0.3)),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(statusIcon, color: statusColor, size: 18),
+                  const SizedBox(width: 8),
+                  AnimatedDefaultTextStyle(
+                    duration: const Duration(milliseconds: 400),
+                    style: GoogleFonts.rubik(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: statusColor,
+                    ),
+                    child: Text(statusText),
+                  ),
+                ],
+              ),
+            ),
+
+            const SizedBox(height: 20),
+
+            // 🔹 Grafik real-time
             SizedBox(
               height: 150,
               child: LineChart(
@@ -225,19 +305,23 @@ class _BerandaState extends State<Beranda> {
                 ),
               ),
             ),
+
             const SizedBox(height: 16),
+
+            // 🔹 Prediksi Kata
             Text(
               'Prediksi Kata:',
               style: GoogleFonts.rubik(fontSize: 14, color: Colors.grey),
             ),
             const SizedBox(height: 4),
-            Text(
-              _prediction,
+            AnimatedDefaultTextStyle(
+              duration: const Duration(milliseconds: 400),
               style: GoogleFonts.rubik(
                 fontSize: 24,
                 fontWeight: FontWeight.bold,
                 color: Colors.black87,
               ),
+              child: Text(_prediction),
             ),
           ],
         ),
@@ -245,75 +329,58 @@ class _BerandaState extends State<Beranda> {
     );
   }
 
-  // === Tombol Aksi Cepat ===
-// === Tombol Aksi Cepat ===
-Widget _buildActionButtons(BuildContext context) {
-  final actions = [
-    {
-      "icon": Icons.tune_rounded,
-      "label": "Pilih Kata / Frasa",
-      "onTap": () => Navigator.push(
-        context,
-        MaterialPageRoute(builder: (_) => const PhrasesScreen()),
-      ),
-    },
-    {
-      "icon": Icons.image_outlined,
-      "label": "Gambar Interaktif",
-      "onTap": () => Navigator.push(
-        context,
-        MaterialPageRoute(builder: (_) => const GambarInteraktif()),
-      ),
-    },
-    {
-      "icon": Icons.schedule,
-      "label": "Jadwal Terapi",
-      "onTap": () => Navigator.push(
-        context,
-        MaterialPageRoute(builder: (_) => const SchedulesScreen()),
-      ),
-    },
-    {
-      "icon": Icons.report_problem_rounded,
-      "label": "Laporkan Masalah",
-      "onTap": () => Navigator.push(
-        context,
-        MaterialPageRoute(builder: (_) => const TambahLaporanPage()),
-      ),
-    },
-  ];
+  Widget _buildActionButtons(BuildContext context) {
+    final actions = [
+      {
+        "icon": Icons.tune_rounded,
+        "label": "Pilih Kata / Frasa",
+        "onTap": () => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const PhrasesScreen()),
+        ),
+      },
+      {
+        "icon": Icons.image_outlined,
+        "label": "Gambar Interaktif",
+        "onTap": () => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const GambarInteraktif()),
+        ),
+      },
+      {
+        "icon": Icons.schedule,
+        "label": "Jadwal Terapi",
+        "onTap": () => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const SchedulesScreen()),
+        ),
+      },
+      {
+        "icon": Icons.report_problem_rounded,
+        "label": "Laporkan Masalah",
+        "onTap": () => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const TambahLaporanPage()),
+        ),
+      },
+    ];
 
-  return Padding(
-    padding: const EdgeInsets.symmetric(horizontal: 12.0),
-    child: Column(
-      children: [
-        // 🔹 Baris pertama: 3 ikon
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-          children: actions.take(3).map((btn) {
-            return _buildActionButton(
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8.0),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+        children: actions.map((btn) {
+          return Expanded(
+            child: _buildActionButton(
               icon: btn["icon"] as IconData,
               label: btn["label"] as String,
               onTap: btn["onTap"] as VoidCallback,
-            );
-          }).toList(),
-        ),
-        const SizedBox(height: 24),
-        // 🔹 Baris kedua: 1 ikon di tengah
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            _buildActionButton(
-              icon: actions.last["icon"] as IconData,
-              label: actions.last["label"] as String,
-              onTap: actions.last["onTap"] as VoidCallback,
             ),
-          ],
-        ),
-      ],
-    ),
-  );
-}
+          );
+        }).toList(),
+      ),
+    );
+  }
 
   Widget _buildActionButton({
     required IconData icon,
@@ -326,7 +393,8 @@ Widget _buildActionButtons(BuildContext context) {
         mainAxisSize: MainAxisSize.min,
         children: [
           Container(
-            padding: const EdgeInsets.all(24), // 🔸 lebih besar
+            margin: const EdgeInsets.symmetric(horizontal: 6),
+            padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
               color: Colors.grey[100],
               shape: BoxShape.circle,
@@ -338,18 +406,14 @@ Widget _buildActionButtons(BuildContext context) {
                 ),
               ],
             ),
-            child: Icon(
-              icon,
-              color: const Color(0xFF00A795),
-              size: 36, // 🔸 diperbesar
-            ),
+            child: Icon(icon, color: const Color(0xFF00A795), size: 26),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           Text(
             label,
             textAlign: TextAlign.center,
             style: GoogleFonts.rubik(
-              fontSize: 13,
+              fontSize: 11,
               fontWeight: FontWeight.w500,
               color: Colors.black87,
             ),
