@@ -5,9 +5,8 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
-
 import 'package:dipoassist/main_page/widget/navigation.dart';
-import 'package:dipoassist/landing_page/widget/navigatonlandingpage.dart'; // pastikan file ini ada
+import 'package:dipoassist/landing_page/widget/navigatonlandingpage.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -22,7 +21,6 @@ class _LoginScreenState extends State<LoginScreen> {
   final _storage = const FlutterSecureStorage();
   bool _isLoading = false;
 
-  /// 🔥 Fungsi utama untuk login dan kirim FCM token
   Future<void> _login() async {
     setState(() => _isLoading = true);
 
@@ -42,15 +40,12 @@ class _LoginScreenState extends State<LoginScreen> {
         final token = data["token"];
         final userId = data["id"].toString();
 
-        // ✅ Simpan token dan user_id
         await _storage.write(key: "auth_token", value: token);
         await _storage.write(key: "user_id", value: userId);
 
-        // ✅ Generate FCM token dari Firebase
         final fcmToken = await FirebaseMessaging.instance.getToken();
         debugPrint("🔔 FCM Token: $fcmToken");
 
-        // ✅ Kirim FCM token ke backend
         if (fcmToken != null) {
           final fcmResponse = await http.patch(
             Uri.parse("https://api.dipoassist.cloud/api/users/generate"),
@@ -68,7 +63,6 @@ class _LoginScreenState extends State<LoginScreen> {
           }
         }
 
-        // ✅ Navigasi ke halaman utama
         if (mounted) {
           Navigator.pushReplacement(
             context,
@@ -86,7 +80,6 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
-  /// 🔔 Fungsi untuk menampilkan notifikasi error
   void _showErrorNotif(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -104,7 +97,6 @@ class _LoginScreenState extends State<LoginScreen> {
   void initState() {
     super.initState();
 
-    // 🔁 Dengarkan jika FCM token berubah dan update ke server
     FirebaseMessaging.instance.onTokenRefresh.listen((newToken) async {
       final token = await _storage.read(key: "auth_token");
       if (token != null) {

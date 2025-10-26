@@ -1,91 +1,54 @@
-import 'dart:io';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 
 class NotificationService {
-  // Instance FlutterLocalNotificationsPlugin
   static final FlutterLocalNotificationsPlugin _localNotifications =
       FlutterLocalNotificationsPlugin();
 
-  // Channel ID dan nama
-  static const String channelId = 'high_importance_channel_alert';
-  static const String channelName = 'High Importance Notifications';
-  static const String channelDescription =
-      'This channel is used for important notifications';
+  static const AndroidNotificationChannel _channel = AndroidNotificationChannel(
+    'high_importance_channel_alert',
+    'High Importance Notifications',
+    description: 'Used for important notifications',
+    importance: Importance.high,
+  );
 
-  // ===== Inisialisasi Notification Service =====
   static Future<void> initialize() async {
-    // ===== Android settings =====
-    const AndroidInitializationSettings androidSettings =
-        AndroidInitializationSettings('@mipmap/ic_launcher');
+    const AndroidInitializationSettings androidInit =
+        AndroidInitializationSettings('@drawable/notification_icon');
 
-    // ===== iOS settings =====
-    final DarwinInitializationSettings iosSettings =
-        const DarwinInitializationSettings();
-
-    final InitializationSettings settings = InitializationSettings(
-      android: androidSettings,
-      iOS: iosSettings,
+    const InitializationSettings initSettings = InitializationSettings(
+      android: androidInit,
     );
 
-    await _localNotifications.initialize(
-      settings,
-      onDidReceiveNotificationResponse: (payload) {
-        print('Notif tapped! Payload: $payload');
-      },
-    );
+    await _localNotifications.initialize(initSettings);
 
-    // ===== Minta permission untuk iOS =====
-    await FirebaseMessaging.instance.requestPermission(
-      alert: true,
-      badge: true,
-      sound: true,
-    );
-
-    // ===== Buat Android notification channel =====
-    if (Platform.isAndroid) {
-      const AndroidNotificationChannel channel = AndroidNotificationChannel(
-        channelId,
-        channelName,
-        description: channelDescription,
-        importance: Importance.high,
-        sound: RawResourceAndroidNotificationSound('alert'),
-      );
-
-      await _localNotifications
-          .resolvePlatformSpecificImplementation<
-            AndroidFlutterLocalNotificationsPlugin
-          >()
-          ?.createNotificationChannel(channel);
-    }
-
-    // ===== Listener FCM Foreground =====
-    FirebaseMessaging.onMessage.listen((RemoteMessage message) {
-      showNotification(message);
-    });
+    // Buat channel di Android
+    await _localNotifications
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >()
+        ?.createNotificationChannel(_channel);
   }
 
-  // ===== Fungsi tampilkan notifikasi =====
   static Future<void> showNotification(RemoteMessage message) async {
     final notification = message.notification;
-    if (notification != null) {
+    final android = message.notification?.android;
+
+    if (notification != null && android != null) {
       await _localNotifications.show(
         notification.hashCode,
-        notification.title,
-        notification.body,
+        notification.title ?? 'DipoAssist',
+        notification.body ?? '',
         NotificationDetails(
           android: AndroidNotificationDetails(
-            channelId,
-            channelName,
-            channelDescription: channelDescription,
-            importance: Importance.max,
+            _channel.id,
+            _channel.name,
+            channelDescription: _channel.description,
+            importance: Importance.high,
             priority: Priority.high,
-            icon: '@mipmap/ic_launcher',
-            sound: RawResourceAndroidNotificationSound('alert'),
+            icon: '@drawable/notification_icon',
           ),
-          iOS: const DarwinNotificationDetails(presentSound: true),
         ),
-        payload: message.data.toString(),
       );
     }
   }

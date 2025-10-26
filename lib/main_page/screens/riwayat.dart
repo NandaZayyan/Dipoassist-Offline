@@ -1,18 +1,10 @@
+import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
 import 'package:google_fonts/google_fonts.dart';
-
-class SignalHistory {
-  final String activity; // judul aktivitas
-  final String description; // detail aktivitas
-  final DateTime createdAt;
-
-  SignalHistory({
-    required this.activity,
-    required this.description,
-    required this.createdAt,
-  });
-}
+import 'package:http/http.dart' as http;
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:intl/intl.dart';
+import 'package:fl_chart/fl_chart.dart';
 
 class RiwayatPage extends StatefulWidget {
   const RiwayatPage({super.key});
@@ -22,43 +14,80 @@ class RiwayatPage extends StatefulWidget {
 }
 
 class _RiwayatPageState extends State<RiwayatPage> {
-  final List<SignalHistory> _historyList = [];
+  final _storage = const FlutterSecureStorage();
+  List<SignalHistory> _histories = [];
+  bool _isLoading = true;
+  String? _error;
+  String? _userId;
 
   @override
   void initState() {
     super.initState();
-    _loadDummyData();
+    _loadUserIdAndFetchHistory();
   }
 
-  // === Contoh Dummy Data ===
-  void _loadDummyData() {
-    _historyList.addAll([
-      SignalHistory(
-        activity: "Panggil Dokter",
-        description: "Memanggil dokter karena demam tinggi.",
-        createdAt: DateTime.now().subtract(const Duration(minutes: 30)),
-      ),
-      SignalHistory(
-        activity: "Saya Haus",
-        description: "Meminta minum karena merasa haus.",
-        createdAt: DateTime.now().subtract(const Duration(hours: 2)),
-      ),
-      SignalHistory(
-        activity: "Saya Lapar",
-        description: "Meminta makanan karena belum makan sejak pagi.",
-        createdAt: DateTime.now().subtract(const Duration(hours: 5)),
-      ),
-      SignalHistory(
-        activity: "Tidur Siang",
-        description: "Istirahat sejenak di kamar tidur.",
-        createdAt: DateTime.now().subtract(const Duration(days: 1)),
-      ),
-    ]);
-    setState(() {});
+  Future<void> _loadUserIdAndFetchHistory() async {
+    try {
+      final token = await _storage.read(key: "auth_token");
+      if (token == null) {
+        setState(() {
+          _error = "Token tidak ditemukan. Silakan login ulang.";
+          _isLoading = false;
+        });
+        return;
+      }
+
+      // 🔹 Ambil user ID dari storage (sudah disimpan di AuthService)
+      final userId = await _storage.read(key: "user_id");
+
+      if (userId == null) {
+        setState(() {
+          _error = "User ID tidak ditemukan. Silakan login ulang.";
+          _isLoading = false;
+        });
+        return;
+      }
+
+      setState(() => _userId = userId);
+      await _fetchHistory(userId, token);
+    } catch (e) {
+      setState(() {
+        _error = "Terjadi kesalahan: $e";
+        _isLoading = false;
+      });
+    }
   }
 
-  // === Detail Drawer ===
-  void _showSignalDrawer(SignalHistory signal) {
+  /// Ambil riwayat sinyal dari API
+  Future<void> _fetchHistory(String userId, String token) async {
+    try {
+      final res = await http.get(
+        Uri.parse("https://api.dipoassist.cloud/api/history/user/$userId"),
+        headers: {"Authorization": "Bearer $token"},
+      );
+
+      if (res.statusCode == 200) {
+        final data = jsonDecode(res.body);
+        final List<dynamic> rawList = data["data"];
+        setState(() {
+          _histories = rawList.map((e) => SignalHistory.fromJson(e)).toList();
+        });
+      } else {
+        final data = jsonDecode(res.body);
+        setState(() {
+          _error = data["meta"]?["message"] ?? "Gagal memuat data.";
+        });
+      }
+    } catch (e) {
+      setState(() {
+        _error = "Terjadi kesalahan: $e";
+      });
+    } finally {
+      setState(() => _isLoading = false);
+    }
+  }
+
+  void _showDetail(SignalHistory history) {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -68,11 +97,8 @@ class _RiwayatPageState extends State<RiwayatPage> {
       ),
       builder: (context) {
         return Padding(
-          padding: EdgeInsets.only(
-            bottom: MediaQuery.of(context).viewInsets.bottom,
-          ),
+          padding: const EdgeInsets.all(20),
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(20),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -89,31 +115,59 @@ class _RiwayatPageState extends State<RiwayatPage> {
                   ),
                 ),
                 Text(
-                  signal.activity,
+                  history.predictedLabel.replaceAll("_", " ").toUpperCase(),
                   style: GoogleFonts.rubik(
                     fontSize: 20,
                     fontWeight: FontWeight.bold,
                     color: Colors.black,
                   ),
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 8),
                 Text(
-                  signal.description,
+                  "Waktu: ${DateFormat('d/M/yy HH:mm').format(history.createdAt)}",
                   style: GoogleFonts.rubik(
-                    fontSize: 16,
-                    color: Colors.black87,
-                    height: 1.5,
+                    fontSize: 14,
+                    color: Colors.grey[700],
                   ),
                 ),
                 const SizedBox(height: 16),
                 Text(
-                  "Waktu: ${DateFormat('d/M/yy HH:mm').format(signal.createdAt)}",
+                  "Grafik EMG Signal:",
                   style: GoogleFonts.rubik(
-                    fontSize: 14,
-                    color: Colors.grey[600],
+                    fontSize: 16,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.black,
                   ),
                 ),
                 const SizedBox(height: 12),
+                SizedBox(
+                  height: 200,
+                  child: LineChart(
+                    LineChartData(
+                      gridData: FlGridData(show: false),
+                      titlesData: FlTitlesData(show: false),
+                      borderData: FlBorderData(show: false),
+                      lineBarsData: [
+                        LineChartBarData(
+                          spots: history.emgSignal
+                              .asMap()
+                              .entries
+                              .map(
+                                (e) => FlSpot(
+                                  e.key.toDouble(),
+                                  e.value.toDouble(),
+                                ),
+                              )
+                              .toList(),
+                          isCurved: true,
+                          color: const Color(0xFF00A795),
+                          dotData: FlDotData(show: false),
+                          belowBarData: BarAreaData(show: false),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               ],
             ),
           ),
@@ -122,20 +176,20 @@ class _RiwayatPageState extends State<RiwayatPage> {
     );
   }
 
-  // === Widget Card Riwayat ===
-  Widget _buildSignalCard(SignalHistory signal) {
+  Widget _buildCard(SignalHistory h) {
     return GestureDetector(
-      onTap: () => _showSignalDrawer(signal),
+      onTap: () => _showDetail(h),
       child: Container(
         margin: const EdgeInsets.symmetric(vertical: 8),
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: Colors.grey.shade200),
           boxShadow: [
             BoxShadow(
               color: Colors.black12.withOpacity(0.05),
-              blurRadius: 5,
+              blurRadius: 4,
               offset: const Offset(0, 2),
             ),
           ],
@@ -144,12 +198,12 @@ class _RiwayatPageState extends State<RiwayatPage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              DateFormat("d/M/yy").format(signal.createdAt),
+              DateFormat("d/M/yy HH:mm").format(h.createdAt),
               style: GoogleFonts.rubik(fontSize: 12, color: Colors.grey[500]),
             ),
-            const SizedBox(height: 6),
+            const SizedBox(height: 4),
             Text(
-              signal.activity,
+              h.predictedLabel.replaceAll("_", " "),
               style: GoogleFonts.rubik(
                 fontSize: 16,
                 fontWeight: FontWeight.bold,
@@ -158,12 +212,8 @@ class _RiwayatPageState extends State<RiwayatPage> {
             ),
             const SizedBox(height: 6),
             Text(
-              signal.description,
-              style: GoogleFonts.rubik(
-                fontSize: 14,
-                color: Colors.grey[700],
-                height: 1.4,
-              ),
+              "Tap untuk melihat detail grafik",
+              style: GoogleFonts.rubik(fontSize: 13, color: Colors.grey[600]),
             ),
           ],
         ),
@@ -171,41 +221,108 @@ class _RiwayatPageState extends State<RiwayatPage> {
     );
   }
 
-  // === Main UI ===
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
       appBar: AppBar(
         title: Text(
           "Riwayat Sinyal",
           style: GoogleFonts.rubik(
-            fontWeight: FontWeight.bold,
             color: Colors.black,
+            fontWeight: FontWeight.bold,
           ),
         ),
-        centerTitle: true,
         backgroundColor: Colors.white,
+        scrolledUnderElevation: 0,
         elevation: 0,
+        centerTitle: true,
+        iconTheme: const IconThemeData(color: Colors.black),
       ),
+      backgroundColor: Colors.white,
       body: SafeArea(
-        child: _historyList.isEmpty
+        child: _isLoading
+            ? const Center(
+                child: CircularProgressIndicator(color: Color(0xFF00A795)),
+              )
+            : _error != null
+            ? Center(
+                child: Text(
+                  _error!,
+                  style: GoogleFonts.rubik(color: Colors.red, fontSize: 16),
+                ),
+              )
+            : _histories.isEmpty
             ? Center(
                 child: Text(
                   "Belum ada riwayat sinyal",
                   style: GoogleFonts.rubik(
-                    fontSize: 14,
                     color: Colors.grey[600],
+                    fontSize: 14,
                   ),
                 ),
               )
             : ListView.builder(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                itemCount: _historyList.length,
-                itemBuilder: (ctx, i) => _buildSignalCard(_historyList[i]),
+                padding: const EdgeInsets.all(16),
+                itemCount: _histories.length,
+                itemBuilder: (context, i) => _buildCard(_histories[i]),
               ),
       ),
     );
   }
+}
+
+/// 🧩 Model data riwayat sinyal
+class SignalHistory {
+  final int id;
+  final String predictedLabel;
+  final List<double> emgSignal;
+  final DateTime createdAt;
+
+  SignalHistory({
+    required this.id,
+    required this.predictedLabel,
+    required this.emgSignal,
+    required this.createdAt,
+  });
+
+  factory SignalHistory.fromJson(Map<String, dynamic> json) {
+    dynamic rawSignal = json['emg_signal'];
+
+    List<double> parsedSignal = [];
+
+    // 🧠 Jika "emg_signal" berupa String JSON, parse dulu
+    if (rawSignal is String) {
+      try {
+        final decoded = jsonDecode(rawSignal);
+        if (decoded is List) {
+          parsedSignal = decoded
+              .map((e) => double.tryParse(e.toString()) ?? 0.0)
+              .toList();
+        }
+      } catch (_) {
+        parsedSignal = [];
+      }
+    } else if (rawSignal is List) {
+      parsedSignal = rawSignal
+          .map((e) => double.tryParse(e.toString()) ?? 0.0)
+          .toList();
+    }
+
+    return SignalHistory(
+      id: json['id'] is int
+          ? json['id']
+          : int.tryParse(json['id'].toString()) ?? 0,
+      predictedLabel: json['predicted_label']?.toString() ?? '',
+      emgSignal: parsedSignal,
+      createdAt:
+          DateTime.tryParse(json['created_at'].toString()) ?? DateTime.now(),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    "id": id,
+    "predicted_label": predictedLabel,
+    "emg_signal": emgSignal,
+    "created_at": createdAt.toIso8601String(),
+  };
 }

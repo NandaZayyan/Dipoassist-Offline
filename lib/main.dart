@@ -5,23 +5,24 @@ import 'package:dipoassist/landing_page/loading.dart';
 import 'package:dipoassist/services/notification_service.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 
-// ===== Background handler harus top-level =====
-Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
+Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   await Firebase.initializeApp();
-  // Tampilkan notifikasi menggunakan local notification
   await NotificationService.showNotification(message);
 }
 
-void main() async {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-
   await Firebase.initializeApp();
 
-  // Register background handler
-  FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
+  FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
 
-  // Inisialisasi NotificationService (foreground)
   await NotificationService.initialize();
+
+  FirebaseMessaging messaging = FirebaseMessaging.instance;
+  await messaging.requestPermission(alert: true, badge: true, sound: true);
+
+  final token = await messaging.getToken();
+  debugPrint("🔑 FCM Token: $token");
 
   runApp(const DipoAssist());
 }
@@ -37,12 +38,8 @@ class DipoAssist extends StatelessWidget {
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF00A795)),
         useMaterial3: true,
-
-        // Gunakan Rubik di seluruh text
         textTheme: GoogleFonts.rubikTextTheme(),
         fontFamily: GoogleFonts.rubik().fontFamily,
-
-        // Transisi halus seperti iOS
         pageTransitionsTheme: const PageTransitionsTheme(
           builders: {
             TargetPlatform.android: CupertinoPageTransitionsBuilder(),

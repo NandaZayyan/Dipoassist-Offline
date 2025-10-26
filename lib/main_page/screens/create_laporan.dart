@@ -140,7 +140,7 @@ class _TambahLaporanPageState extends State<TambahLaporanPage> {
                   ),
                   const Spacer(),
                   Text(
-                    "Tambah Laporan Masalah",
+                    "Tambah Laporan Perkembangan",
                     style: GoogleFonts.rubik(
                       fontSize: 18,
                       fontWeight: FontWeight.bold,

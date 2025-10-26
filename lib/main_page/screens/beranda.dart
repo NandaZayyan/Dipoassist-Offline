@@ -6,6 +6,7 @@ import 'package:dipoassist/main_page/screens/create_laporan.dart';
 import 'package:dipoassist/main_page/widget/navigation.dart';
 import 'package:dipoassist/services/auth_service.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 import 'package:fl_chart/fl_chart.dart';
@@ -41,13 +42,25 @@ class _BerandaState extends State<Beranda> with SingleTickerProviderStateMixin {
 
   void _initWebSocket() async {
     try {
-      final uri = Uri.parse("wss://api.dipoassist.cloud");
+      final storage = const FlutterSecureStorage();
+      final userId = await storage.read(key: "user_id");
+
+      if (userId == null) {
+        setState(() {
+          _isConnected = false;
+          _prediction = "User ID tidak ditemukan. Silakan login ulang.";
+        });
+        return;
+      }
+
+      // 🔹 WebSocket URL dengan parameter userId
+      final uri = Uri.parse("wss://api.dipoassist.cloud?userId=$userId");
       final socket = WebSocketChannel.connect(uri);
 
       setState(() {
         _channel = socket;
         _isConnected = true;
-        _prediction = "Menunggu prediksi..."; // ✅ reset ketika tersambung
+        _prediction = "Menunggu prediksi..."; // reset saat koneksi sukses
       });
 
       socket.stream.listen(
@@ -174,7 +187,7 @@ class _BerandaState extends State<Beranda> with SingleTickerProviderStateMixin {
               Text(
                 'Selamat datang,',
                 style: GoogleFonts.rubik(
-                  fontSize: 22,
+                  fontSize: 16,
                   fontWeight: FontWeight.w500,
                   color: Colors.white,
                 ),
@@ -182,7 +195,7 @@ class _BerandaState extends State<Beranda> with SingleTickerProviderStateMixin {
               Text(
                 name,
                 style: GoogleFonts.rubik(
-                  fontSize: 30,
+                  fontSize: 20,
                   fontWeight: FontWeight.bold,
                   color: Colors.white,
                 ),
@@ -357,7 +370,7 @@ class _BerandaState extends State<Beranda> with SingleTickerProviderStateMixin {
       },
       {
         "icon": Icons.report_problem_rounded,
-        "label": "Laporkan Masalah",
+        "label": "Laporan Perkembangan",
         "onTap": () => Navigator.push(
           context,
           MaterialPageRoute(builder: (_) => const TambahLaporanPage()),
@@ -366,18 +379,39 @@ class _BerandaState extends State<Beranda> with SingleTickerProviderStateMixin {
     ];
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8.0),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-        children: actions.map((btn) {
-          return Expanded(
-            child: _buildActionButton(
-              icon: btn["icon"] as IconData,
-              label: btn["label"] as String,
-              onTap: btn["onTap"] as VoidCallback,
+      padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8),
+      child: Column(
+        children: [
+          // 🔹 Baris pertama (3 item)
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: actions.take(3).map((btn) {
+              return Expanded(
+                child: _buildActionButton(
+                  icon: btn["icon"] as IconData,
+                  label: btn["label"] as String,
+                  onTap: btn["onTap"] as VoidCallback,
+                ),
+              );
+            }).toList(),
+          ),
+
+          const SizedBox(height: 16),
+
+          // 🔹 Item terakhir ditengah
+          Center(
+            child: SizedBox(
+              width:
+                  MediaQuery.of(context).size.width /
+                  3, // agar sejajar lebar kolom
+              child: _buildActionButton(
+                icon: actions[3]["icon"] as IconData,
+                label: actions[3]["label"] as String,
+                onTap: actions[3]["onTap"] as VoidCallback,
+              ),
             ),
-          );
-        }).toList(),
+          ),
+        ],
       ),
     );
   }
@@ -389,36 +423,39 @@ class _BerandaState extends State<Beranda> with SingleTickerProviderStateMixin {
   }) {
     return GestureDetector(
       onTap: onTap,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            margin: const EdgeInsets.symmetric(horizontal: 6),
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: Colors.grey[100],
-              shape: BoxShape.circle,
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withOpacity(0.05),
-                  blurRadius: 6,
-                  offset: const Offset(0, 3),
-                ),
-              ],
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 6),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.grey[100],
+                shape: BoxShape.circle,
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withOpacity(0.05),
+                    blurRadius: 4,
+                    offset: const Offset(0, 2),
+                  ),
+                ],
+              ),
+              child: Icon(icon, color: const Color(0xFF00A795), size: 24),
             ),
-            child: Icon(icon, color: const Color(0xFF00A795), size: 26),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            label,
-            textAlign: TextAlign.center,
-            style: GoogleFonts.rubik(
-              fontSize: 11,
-              fontWeight: FontWeight.w500,
-              color: Colors.black87,
+            const SizedBox(height: 6),
+            Text(
+              label,
+              textAlign: TextAlign.center,
+              style: GoogleFonts.rubik(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w500,
+                color: Colors.black87,
+                height: 1.2,
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
