@@ -42,8 +42,7 @@ class _BerandaState extends State<Beranda> with SingleTickerProviderStateMixin {
 
   void _initWebSocket() async {
     try {
-      final storage = const FlutterSecureStorage();
-      final userId = await storage.read(key: "user_id");
+      final userId = await AuthService.getUserId();
 
       if (userId == null) {
         setState(() {

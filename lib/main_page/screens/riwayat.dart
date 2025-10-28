@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:dipoassist/services/auth_service.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
@@ -27,19 +28,14 @@ class _RiwayatPageState extends State<RiwayatPage> {
   }
 
   Future<void> _loadUserIdAndFetchHistory() async {
+    setState(() {
+      _isLoading = true;
+      _error = null;
+    });
+
     try {
-      final token = await _storage.read(key: "auth_token");
-      if (token == null) {
-        setState(() {
-          _error = "Token tidak ditemukan. Silakan login ulang.";
-          _isLoading = false;
-        });
-        return;
-      }
-
-      // 🔹 Ambil user ID dari storage (sudah disimpan di AuthService)
-      final userId = await _storage.read(key: "user_id");
-
+      // 🔹 Ambil user ID dari storage langsung
+      final userId = await AuthService.getUserId();
       if (userId == null) {
         setState(() {
           _error = "User ID tidak ditemukan. Silakan login ulang.";
@@ -49,6 +45,18 @@ class _RiwayatPageState extends State<RiwayatPage> {
       }
 
       setState(() => _userId = userId);
+
+      // 🔹 Ambil token dari storage
+      final token = await AuthService.getToken();
+      if (token == null) {
+        setState(() {
+          _error = "Token tidak ditemukan. Silakan login ulang.";
+          _isLoading = false;
+        });
+        return;
+      }
+
+      // 🔹 Fetch history
       await _fetchHistory(userId, token);
     } catch (e) {
       setState(() {

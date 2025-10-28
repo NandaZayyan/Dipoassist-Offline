@@ -22,7 +22,7 @@ class AuthService {
   static Future<void> clearToken() async {
     _token = null;
     _user = null;
-    await _storage.deleteAll();
+    await _storage.delete(key: "auth_token");
   }
 
   static Future<Map<String, dynamic>?> getUser({
@@ -48,11 +48,6 @@ class AuthService {
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
         _user = data;
-
-        final userId = data["data"]?["id"];
-        if (userId != null) {
-          await _storage.write(key: "user_id", value: userId.toString());
-        }
 
         return _user;
       } else if (response.statusCode == 401) {
