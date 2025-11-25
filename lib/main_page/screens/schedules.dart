@@ -273,11 +273,11 @@ class _SchedulesScreenState extends State<SchedulesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      // 🔹 Tambahan penting agar tidak terpotong
-      child: Scaffold(
-        backgroundColor: Colors.white,
-        body: Column(
+    return Scaffold(
+      backgroundColor: Colors.white,
+      body: SafeArea(
+        // ⬅️ Ini yang bikin bagian atas jadi putih
+        child: Column(
           children: [
             // Header
             Container(

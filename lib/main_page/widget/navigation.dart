@@ -61,10 +61,7 @@ class _NavigationPageState extends State<NavigationPage> {
         decoration: BoxDecoration(
           color: Colors.white.withOpacity(0.9),
           border: const Border(
-            top: BorderSide(
-              color: Colors.black12,
-              width: 0.8,
-            ),
+            top: BorderSide(color: Colors.black12, width: 0.8),
           ),
         ),
         child: BottomNavigationBar(
@@ -80,8 +77,14 @@ class _NavigationPageState extends State<NavigationPage> {
           iconSize: 22,
           items: const [
             BottomNavigationBarItem(icon: Icon(Icons.home), label: 'Beranda'),
-            BottomNavigationBarItem(icon: Icon(Icons.history), label: 'Riwayat'),
-            BottomNavigationBarItem(icon: Icon(Icons.settings), label: 'Pengaturan'),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.history),
+              label: 'Riwayat',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.settings),
+              label: 'Pengaturan',
+            ),
           ],
         ),
       ),

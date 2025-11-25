@@ -1,16 +1,15 @@
 import 'dart:convert';
 import 'package:dipoassist/main_page/screens/gambarinteraktif.dart';
 import 'package:dipoassist/main_page/screens/phrases.dart';
+import 'package:dipoassist/main_page/screens/report.dart';
 import 'package:dipoassist/main_page/screens/schedules.dart';
-import 'package:dipoassist/main_page/screens/create_laporan.dart';
 import 'package:dipoassist/main_page/widget/navigation.dart';
 import 'package:dipoassist/services/auth_service.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 import 'package:fl_chart/fl_chart.dart';
-import 'package:flutter_tts/flutter_tts.dart'; // 🔥 TTS Plugin
+import 'package:flutter_tts/flutter_tts.dart';
 
 class Beranda extends StatefulWidget {
   const Beranda({super.key});
@@ -448,7 +447,7 @@ class _BerandaState extends State<Beranda> with SingleTickerProviderStateMixin {
         "label": "Laporan Perkembangan",
         "onTap": () => Navigator.push(
           context,
-          MaterialPageRoute(builder: (_) => const TambahLaporanPage()),
+          MaterialPageRoute(builder: (_) => const ReportsPage()),
         ),
       },
     ];
