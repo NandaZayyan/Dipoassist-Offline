@@ -63,26 +63,46 @@ class _PhrasesScreenState extends State<PhrasesScreen> {
     }
   }
 
-  Future<void> _saveUrgency(String phraseId, bool isUrgent) async {
+  Future<void> _saveUrgency(
+    String phraseId,
+    bool isUrgent, {
+    String? urgencyId,
+  }) async {
     try {
       final token = await _storage.read(key: "auth_token");
       if (token == null) return;
 
-      final response = await http.post(
-        Uri.parse("https://api.dipoassist.cloud/api/phrase-urgency"),
-        headers: {
-          "Content-Type": "application/json",
-          "Authorization": "Bearer $token",
-        },
-        body: jsonEncode({"phrase_id": phraseId, "is_urgent": isUrgent}),
-      );
+      final isUpdate = urgencyId != null;
+      final url = isUpdate
+          ? "https://api.dipoassist.cloud/api/phrase-urgency/$urgencyId"
+          : "https://api.dipoassist.cloud/api/phrase-urgency";
 
-      if (response.statusCode == 201) {
+      final response = await (isUpdate
+          ? http.put(
+              Uri.parse(url),
+              headers: {
+                "Content-Type": "application/json",
+                "Authorization": "Bearer $token",
+              },
+              body: jsonEncode({"phrase_id": phraseId, "is_urgent": isUrgent}),
+            )
+          : http.post(
+              Uri.parse(url),
+              headers: {
+                "Content-Type": "application/json",
+                "Authorization": "Bearer $token",
+              },
+              body: jsonEncode({"phrase_id": phraseId, "is_urgent": isUrgent}),
+            ));
+
+      if (response.statusCode == 200 || response.statusCode == 201) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             backgroundColor: Colors.green,
             content: Text(
-              "Berhasil menyimpan status urgency",
+              isUpdate
+                  ? "Berhasil memperbarui urgency"
+                  : "Berhasil menyimpan urgency",
               style: GoogleFonts.rubik(),
             ),
           ),
@@ -217,8 +237,9 @@ class _PhrasesScreenState extends State<PhrasesScreen> {
                           : () async {
                               Navigator.pop(context);
                               await _saveUrgency(
-                                phrase["id"].toString(),
+                                phrase["id"],
                                 selectedValue!,
+                                urgencyId: phrase["urgency_id"],
                               );
                             },
                       child: Text(
