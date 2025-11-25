@@ -10,6 +10,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:web_socket_channel/web_socket_channel.dart';
 import 'package:fl_chart/fl_chart.dart';
+import 'package:flutter_tts/flutter_tts.dart'; // 🔥 TTS Plugin
 
 class Beranda extends StatefulWidget {
   const Beranda({super.key});
@@ -23,21 +24,39 @@ class _BerandaState extends State<Beranda> with SingleTickerProviderStateMixin {
   WebSocketChannel? _channel;
   String _prediction = "Menunggu prediksi...";
   List<double> _predictionHistory = [];
-  bool _isConnected = false; // 🔹 status koneksi websocket
+  bool _isConnected = false;
 
   late AnimationController _pulseController;
+
+  // 🔥 Text-to-Speech
+  final FlutterTts _flutterTts = FlutterTts();
+  bool _isMuted = false;
 
   @override
   void initState() {
     super.initState();
     _userFuture = AuthService.getUser();
     _initWebSocket();
+    _initTTS();
 
-    // 🔹 animasi pulse
     _pulseController = AnimationController(
       vsync: this,
       duration: const Duration(seconds: 2),
     )..repeat(reverse: true);
+  }
+
+  void _initTTS() async {
+    await _flutterTts.setLanguage("id-ID");
+    await _flutterTts.setPitch(1.0);
+    await _flutterTts.setSpeechRate(0.4);
+  }
+
+  Future<void> _speakPrediction(String text) async {
+    if (_isMuted) return;
+    if (text.isEmpty) return;
+
+    await _flutterTts.stop();
+    await _flutterTts.speak(text);
   }
 
   void _initWebSocket() async {
@@ -52,25 +71,38 @@ class _BerandaState extends State<Beranda> with SingleTickerProviderStateMixin {
         return;
       }
 
-      // 🔹 WebSocket URL dengan parameter userId
       final uri = Uri.parse("wss://api.dipoassist.cloud?userId=$userId");
       final socket = WebSocketChannel.connect(uri);
 
       setState(() {
         _channel = socket;
         _isConnected = true;
-        _prediction = "Menunggu prediksi..."; // reset saat koneksi sukses
+        _prediction = "Menunggu prediksi...";
       });
 
       socket.stream.listen(
         (message) {
           if (!mounted) return;
+
           setState(() {
             try {
               final decoded = jsonDecode(message.toString());
-              _prediction =
+              final newPrediction =
                   decoded["prediction"]?["predicted_label"] ??
                   "Tidak diketahui";
+
+              // 🔥 FIX MUTE (PENTING)
+              if (_isMuted) {
+                _prediction = newPrediction;
+                return;
+              }
+
+              // 🔥 HANYA BICARA JIKA BERBEDA & TIDAK MUTED
+              if (newPrediction != _prediction) {
+                _speakPrediction(newPrediction);
+              }
+
+              _prediction = newPrediction;
 
               final features = decoded["data"]?["features"];
               if (features is List) {
@@ -117,6 +149,7 @@ class _BerandaState extends State<Beranda> with SingleTickerProviderStateMixin {
   void dispose() {
     _channel?.sink.close();
     _pulseController.dispose();
+    _flutterTts.stop();
     super.dispose();
   }
 
@@ -128,7 +161,6 @@ class _BerandaState extends State<Beranda> with SingleTickerProviderStateMixin {
       backgroundColor: Colors.white,
       body: Stack(
         children: [
-          // Latar belakang hijau bagian atas
           Container(
             height: screenHeight * 0.25,
             decoration: const BoxDecoration(
@@ -224,7 +256,7 @@ class _BerandaState extends State<Beranda> with SingleTickerProviderStateMixin {
     );
   }
 
-  // === Kartu Prediksi dengan Status Koneksi ===
+  // === KARTU PREDIKSI ===
   Widget _buildPredictionCard() {
     String statusText;
     Color statusColor;
@@ -246,19 +278,19 @@ class _BerandaState extends State<Beranda> with SingleTickerProviderStateMixin {
     }
 
     return Card(
+      color: Colors.white,
       elevation: 8,
       shadowColor: Colors.black.withOpacity(0.15),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(32)),
       child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 16),
         decoration: BoxDecoration(
+          color: Colors.white, // 🔥 WAJIB agar tidak ada tint hijau
           borderRadius: BorderRadius.circular(32),
-          color: Colors.white,
         ),
+        padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 16),
         child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            // 🔹 Status koneksi (banner atas)
+            // ===== STATUS WEBSOCKET =====
             AnimatedContainer(
               duration: const Duration(milliseconds: 500),
               curve: Curves.easeInOut,
@@ -270,18 +302,16 @@ class _BerandaState extends State<Beranda> with SingleTickerProviderStateMixin {
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
-                mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Icon(statusIcon, color: statusColor, size: 18),
                   const SizedBox(width: 8),
-                  AnimatedDefaultTextStyle(
-                    duration: const Duration(milliseconds: 400),
+                  Text(
+                    statusText,
                     style: GoogleFonts.rubik(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
                       color: statusColor,
                     ),
-                    child: Text(statusText),
                   ),
                 ],
               ),
@@ -289,14 +319,14 @@ class _BerandaState extends State<Beranda> with SingleTickerProviderStateMixin {
 
             const SizedBox(height: 20),
 
-            // 🔹 Grafik real-time
+            // ===== CHART =====
             SizedBox(
               height: 150,
               child: LineChart(
                 LineChartData(
-                  gridData: FlGridData(show: true),
                   titlesData: FlTitlesData(show: false),
                   borderData: FlBorderData(show: false),
+                  gridData: FlGridData(show: true),
                   lineBarsData: [
                     LineChartBarData(
                       isCurved: true,
@@ -309,8 +339,7 @@ class _BerandaState extends State<Beranda> with SingleTickerProviderStateMixin {
                       ),
                       spots: List.generate(
                         _predictionHistory.length,
-                        (index) =>
-                            FlSpot(index.toDouble(), _predictionHistory[index]),
+                        (i) => FlSpot(i.toDouble(), _predictionHistory[i]),
                       ),
                     ),
                   ],
@@ -318,22 +347,68 @@ class _BerandaState extends State<Beranda> with SingleTickerProviderStateMixin {
               ),
             ),
 
-            const SizedBox(height: 16),
+            const SizedBox(height: 20),
 
-            // 🔹 Prediksi Kata
+            // ===== PREDIKSI =====
             Text(
               'Prediksi Kata:',
               style: GoogleFonts.rubik(fontSize: 14, color: Colors.grey),
             ),
-            const SizedBox(height: 4),
-            AnimatedDefaultTextStyle(
-              duration: const Duration(milliseconds: 400),
+            const SizedBox(height: 6),
+            Text(
+              _prediction,
               style: GoogleFonts.rubik(
-                fontSize: 24,
+                fontSize: 26,
                 fontWeight: FontWeight.bold,
                 color: Colors.black87,
               ),
-              child: Text(_prediction),
+            ),
+
+            const SizedBox(height: 20),
+
+            // ===== BUTTON MUTE / UNMUTE =====
+            GestureDetector(
+              onTap: () async {
+                setState(() => _isMuted = !_isMuted);
+
+                if (_isMuted) {
+                  await _flutterTts.stop();
+                }
+              },
+              child: AnimatedContainer(
+                duration: const Duration(milliseconds: 250),
+                padding: const EdgeInsets.symmetric(
+                  vertical: 10,
+                  horizontal: 18,
+                ),
+                decoration: BoxDecoration(
+                  color: _isMuted
+                      ? Colors.red.withOpacity(0.15)
+                      : Colors.green.withOpacity(0.15),
+                  borderRadius: BorderRadius.circular(50),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      _isMuted
+                          ? Icons.volume_off_rounded
+                          : Icons.volume_up_rounded,
+                      color: _isMuted ? Colors.red : Colors.green,
+                      size: 22,
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      _isMuted ? "Suara Dimatikan" : "Suara Aktif",
+                      style: GoogleFonts.rubik(
+                        fontSize: 14,
+                        color: _isMuted ? Colors.red : Colors.green,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
           ],
         ),
@@ -341,6 +416,7 @@ class _BerandaState extends State<Beranda> with SingleTickerProviderStateMixin {
     );
   }
 
+  // === Action Buttons ===
   Widget _buildActionButtons(BuildContext context) {
     final actions = [
       {
@@ -378,10 +454,9 @@ class _BerandaState extends State<Beranda> with SingleTickerProviderStateMixin {
     ];
 
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 16.0),
       child: Column(
         children: [
-          // 🔹 Baris pertama (3 item)
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
             children: actions.take(3).map((btn) {
@@ -395,14 +470,11 @@ class _BerandaState extends State<Beranda> with SingleTickerProviderStateMixin {
             }).toList(),
           ),
 
-          const SizedBox(height: 16),
+          const SizedBox(height: 20),
 
-          // 🔹 Item terakhir ditengah
           Center(
             child: SizedBox(
-              width:
-                  MediaQuery.of(context).size.width /
-                  3, // agar sejajar lebar kolom
+              width: MediaQuery.of(context).size.width / 3,
               child: _buildActionButton(
                 icon: actions[3]["icon"] as IconData,
                 label: actions[3]["label"] as String,
@@ -425,7 +497,6 @@ class _BerandaState extends State<Beranda> with SingleTickerProviderStateMixin {
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 6),
         child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Container(
               padding: const EdgeInsets.all(12),
@@ -450,7 +521,6 @@ class _BerandaState extends State<Beranda> with SingleTickerProviderStateMixin {
                 fontSize: 11.5,
                 fontWeight: FontWeight.w500,
                 color: Colors.black87,
-                height: 1.2,
               ),
             ),
           ],
