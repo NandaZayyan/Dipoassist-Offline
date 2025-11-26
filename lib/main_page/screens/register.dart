@@ -23,6 +23,55 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   bool _isLoading = false;
 
+  bool _validateInputs() {
+    if (_nameController.text.trim().isEmpty) {
+      _showErrorNotif("Nama lengkap wajib diisi");
+      return false;
+    }
+
+    final email = _emailController.text.trim();
+    if (email.isEmpty) {
+      _showErrorNotif("Email wajib diisi");
+      return false;
+    }
+
+    final emailRegex = RegExp(r"^[\w\.-]+@[\w\.-]+\.\w+$");
+    if (!emailRegex.hasMatch(email)) {
+      _showErrorNotif("Format email tidak valid");
+      return false;
+    }
+
+    if (_usernameController.text.trim().isEmpty) {
+      _showErrorNotif("Username wajib diisi");
+      return false;
+    }
+
+    final phone = _phoneController.text.trim();
+    if (phone.isEmpty) {
+      _showErrorNotif("Nomor telepon wajib diisi");
+      return false;
+    }
+    if (phone.length < 10) {
+      _showErrorNotif("Nomor telepon minimal 10 digit");
+      return false;
+    }
+
+    final pass = _passwordController.text.trim();
+    if (pass.isEmpty) {
+      _showErrorNotif("Password wajib diisi");
+      return false;
+    }
+    if (pass.length < 3) {
+      _showErrorNotif("Password minimal 3 karakter");
+      return false;
+    }
+
+    return true;
+  }
+
+  // ==========================
+  // REGISTER API CALL
+  // ==========================
   Future<void> _register() async {
     setState(() => _isLoading = true);
 
@@ -80,6 +129,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
     }
   }
 
+  // ==========================
+  // SNACKBAR ERROR
+  // ==========================
   void _showErrorNotif(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -92,6 +144,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
     );
   }
 
+  // ==========================
+  // UI FORM
+  // ==========================
   @override
   Widget build(BuildContext context) {
     const Color primaryColor = Color(0xFF00A795);
@@ -103,8 +158,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
         child: GestureDetector(
           onTap: () => FocusScope.of(context).unfocus(),
           child: SingleChildScrollView(
-            physics: const BouncingScrollPhysics(),
             padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+            physics: const BouncingScrollPhysics(),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -122,6 +177,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     );
                   },
                 ),
+
                 const SizedBox(height: 16),
 
                 Text(
@@ -129,36 +185,27 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   style: GoogleFonts.rubik(
                     fontSize: 32,
                     fontWeight: FontWeight.bold,
-                    color: Colors.black,
                   ),
                 ),
+
                 const SizedBox(height: 48),
 
-                // Nama
                 _buildTextField(_nameController, "Nama Lengkap"),
                 const SizedBox(height: 16),
-
-                // Email
                 _buildTextField(
                   _emailController,
                   "Email",
                   keyboardType: TextInputType.emailAddress,
                 ),
                 const SizedBox(height: 16),
-
-                // Username
                 _buildTextField(_usernameController, "Username"),
                 const SizedBox(height: 16),
-
-                // Nomor Telepon
                 _buildTextField(
                   _phoneController,
                   "Nomor Telepon",
                   keyboardType: TextInputType.phone,
                 ),
                 const SizedBox(height: 16),
-
-                // Password
                 _buildTextField(
                   _passwordController,
                   "Password",
@@ -171,7 +218,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     : SizedBox(
                         width: double.infinity,
                         child: ElevatedButton(
-                          onPressed: _register,
+                          onPressed: () {
+                            if (_validateInputs()) _register();
+                          },
                           style: ElevatedButton.styleFrom(
                             backgroundColor: primaryColor,
                             padding: const EdgeInsets.symmetric(vertical: 16),
@@ -189,6 +238,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           ),
                         ),
                       ),
+
                 const SizedBox(height: 32),
 
                 const Center(

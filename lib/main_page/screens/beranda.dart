@@ -96,8 +96,7 @@ class _BerandaState extends State<Beranda> with SingleTickerProviderStateMixin {
                 return;
               }
 
-              // 🔥 HANYA BICARA JIKA BERBEDA & TIDAK MUTED
-              if (newPrediction != _prediction) {
+              if (!_isMuted) {
                 _speakPrediction(newPrediction);
               }
 

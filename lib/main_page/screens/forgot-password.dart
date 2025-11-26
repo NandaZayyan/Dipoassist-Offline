@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:dipoassist/main_page/screens/login.dart';
 import 'package:dipoassist/main_page/screens/verify-otp.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
@@ -35,25 +36,24 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
       final data = jsonDecode(response.body);
 
       if (response.statusCode == 200 && data["meta"]?["status"] == "success") {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: const Text("OTP telah dikirim ke email kamu."),
-              backgroundColor: Colors.green,
-              behavior: SnackBarBehavior.floating,
-              margin: const EdgeInsets.all(16),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-            ),
-          );
+        if (!mounted) return;
 
-          // Arahkan ke halaman verifikasi OTP
-          Navigator.pushReplacement(
-            context,
-            MaterialPageRoute(builder: (_) => VerifyOtpScreen(email: email)),
-          );
-        }
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: const Text("OTP telah dikirim ke email kamu."),
+            backgroundColor: Colors.green,
+            behavior: SnackBarBehavior.floating,
+            margin: const EdgeInsets.all(16),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+          ),
+        );
+
+        Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => VerifyOtpScreen(email: email)),
+        );
       } else {
         final message = data["meta"]?["message"] ?? "Permintaan gagal";
         if (mounted) _showErrorNotif(message);
@@ -84,12 +84,10 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
 
     return Scaffold(
       backgroundColor: Colors.white,
-      resizeToAvoidBottomInset: true,
       body: SafeArea(
         child: GestureDetector(
           onTap: () => FocusScope.of(context).unfocus(),
           child: SingleChildScrollView(
-            physics: const BouncingScrollPhysics(),
             padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -99,8 +97,14 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                     Icons.arrow_back_ios_new,
                     color: Colors.black87,
                   ),
-                  onPressed: () => Navigator.pop(context),
+                  onPressed: () {
+                    Navigator.pushReplacement(
+                      context,
+                      MaterialPageRoute(builder: (_) => const LoginScreen()),
+                    );
+                  },
                 ),
+
                 const SizedBox(height: 16),
 
                 Text(
@@ -111,12 +115,14 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                     color: Colors.black,
                   ),
                 ),
+
                 const SizedBox(height: 12),
 
                 Text(
                   "Masukkan email kamu untuk menerima kode OTP reset password.",
                   style: GoogleFonts.rubik(color: Colors.grey[700]),
                 ),
+
                 const SizedBox(height: 48),
 
                 TextField(
@@ -131,8 +137,8 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
                       borderSide: BorderSide.none,
                     ),
                   ),
-                  style: GoogleFonts.rubik(fontSize: 16),
                 ),
+
                 const SizedBox(height: 24),
 
                 _isLoading

@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:dipoassist/main_page/screens/login.dart';
+import 'package:dipoassist/main_page/screens/verify-otp.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
@@ -116,7 +117,14 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                     Icons.arrow_back_ios_new,
                     color: Colors.black87,
                   ),
-                  onPressed: () => Navigator.pop(context),
+                  onPressed: () {
+                    Navigator.pushReplacement(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => VerifyOtpScreen(email: widget.email),
+                      ),
+                    );
+                  },
                 ),
                 const SizedBox(height: 16),
 

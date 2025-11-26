@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:dipoassist/main_page/screens/change-password.dart';
+import 'package:dipoassist/main_page/screens/forgot-password.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:http/http.dart' as http;
@@ -108,7 +109,14 @@ class _VerifyOtpScreenState extends State<VerifyOtpScreen> {
                     Icons.arrow_back_ios_new,
                     color: Colors.black87,
                   ),
-                  onPressed: () => Navigator.pop(context),
+                  onPressed: () {
+                    Navigator.pushReplacement(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const ForgotPasswordScreen(),
+                      ),
+                    );
+                  },
                 ),
                 const SizedBox(height: 16),
 
