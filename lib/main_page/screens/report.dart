@@ -1,8 +1,7 @@
 import 'dart:convert';
+
 import 'package:dipoassist/main_page/screens/create_laporan.dart';
-import 'package:dipoassist/services/auth_service.dart';
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
@@ -15,129 +14,135 @@ class ReportsPage extends StatefulWidget {
 }
 
 class _ReportsPageState extends State<ReportsPage> {
-  final _storage = const FlutterSecureStorage();
+  final FlutterSecureStorage _storage = const FlutterSecureStorage();
+
   List<Map<String, dynamic>> _reports = [];
   bool _isLoading = true;
-  String? _errorMessage;
+
+  static const String _offlineReportsKey = "offline_reports";
 
   @override
   void initState() {
     super.initState();
-    _fetchReports();
+    _loadOfflineReports();
   }
 
-  Future<void> _fetchReports() async {
-    try {
-      final token = await _storage.read(key: "auth_token");
-      if (token == null) {
-        setState(() {
-          _errorMessage = "Token tidak ditemukan. Silakan login ulang.";
-          _isLoading = false;
-        });
-        return;
-      }
+  Future<void> _loadOfflineReports() async {
+    setState(() {
+      _isLoading = true;
+    });
 
-      final userId = await AuthService.getUserId();
-      final response = await http.get(
-        Uri.parse("https://api.dipoassist.cloud/api/reports/user/$userId"),
-        headers: {"Authorization": "Bearer $token"},
-      );
+    await Future.delayed(const Duration(milliseconds: 400));
 
-      if (response.statusCode == 200) {
-        final body = json.decode(response.body);
-        setState(() {
-          _reports = List<Map<String, dynamic>>.from(body["data"]);
-          _isLoading = false;
-        });
-      } else {
-        final body = json.decode(response.body);
-        setState(() {
-          _errorMessage = body["meta"]?["message"] ?? "Gagal memuat laporan";
-          _isLoading = false;
-        });
+    final rawData = await _storage.read(key: _offlineReportsKey);
+
+    List<Map<String, dynamic>> loadedReports = [];
+
+    if (rawData != null && rawData.isNotEmpty) {
+      try {
+        final decoded = jsonDecode(rawData);
+
+        if (decoded is List) {
+          loadedReports = decoded.map((item) {
+            final report = Map<String, dynamic>.from(item as Map);
+
+            report.remove("status");
+
+            return report;
+          }).toList();
+
+          await _storage.write(
+            key: _offlineReportsKey,
+            value: jsonEncode(loadedReports),
+          );
+        }
+      } catch (_) {
+        loadedReports = [];
       }
-    } catch (e) {
-      setState(() {
-        _errorMessage = "Terjadi kesalahan: $e";
-        _isLoading = false;
-      });
     }
+
+    if (!mounted) return;
+
+    setState(() {
+      _reports = loadedReports;
+      _isLoading = false;
+    });
   }
 
-  // ============================================================
-  // 🔹 DETAIL BOTTOMSHEET (SAMA STYLE DENGAN HISTORY)
-  // ============================================================
   void _showReportDetail(Map<String, dynamic> report) {
-    final date = DateTime.tryParse(report["created_at"] ?? "");
+    final date = DateTime.tryParse(report["created_at"]?.toString() ?? "");
 
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        borderRadius: BorderRadius.vertical(
+          top: Radius.circular(24),
+        ),
       ),
       builder: (context) {
         return Padding(
           padding: const EdgeInsets.all(20),
-          child: SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // drag indicator
-                Center(
-                  child: Container(
-                    width: 50,
-                    height: 5,
-                    margin: const EdgeInsets.only(bottom: 16),
-                    decoration: BoxDecoration(
-                      color: Colors.grey[300],
-                      borderRadius: BorderRadius.circular(10),
+          child: SafeArea(
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 50,
+                      height: 5,
+                      margin: const EdgeInsets.only(bottom: 16),
+                      decoration: BoxDecoration(
+                        color: Colors.grey.shade300,
+                        borderRadius: BorderRadius.circular(10),
+                      ),
                     ),
                   ),
-                ),
 
-                Text(
-                  report["title"] ?? "-",
-                  style: GoogleFonts.rubik(
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
+                  Text(
+                    report["title"]?.toString() ?? "-",
+                    style: GoogleFonts.rubik(
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
-                ),
 
-                const SizedBox(height: 8),
+                  const SizedBox(height: 8),
 
-                Text(
-                  "Tanggal: ${date != null ? DateFormat("d/M/yy HH:mm").format(date) : "-"}",
-                  style: GoogleFonts.rubik(
-                    color: Colors.grey[700],
-                    fontSize: 14,
+                  Text(
+                    "Tanggal: ${date != null ? DateFormat("d/M/yy HH:mm").format(date) : "-"}",
+                    style: GoogleFonts.rubik(
+                      color: Colors.grey.shade700,
+                      fontSize: 14,
+                    ),
                   ),
-                ),
 
-                const SizedBox(height: 20),
+                  const SizedBox(height: 20),
 
-                Text(
-                  "Isi Laporan:",
-                  style: GoogleFonts.rubik(
-                    fontWeight: FontWeight.w600,
-                    fontSize: 16,
+                  Text(
+                    "Isi Laporan:",
+                    style: GoogleFonts.rubik(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 16,
+                    ),
                   ),
-                ),
 
-                const SizedBox(height: 12),
+                  const SizedBox(height: 12),
 
-                Text(
-                  report["content"] ?? "-",
-                  style: GoogleFonts.rubik(
-                    fontSize: 15,
-                    height: 1.5,
-                    color: Colors.grey[800],
+                  Text(
+                    report["content"]?.toString() ?? "-",
+                    style: GoogleFonts.rubik(
+                      fontSize: 15,
+                      height: 1.5,
+                      color: Colors.grey.shade800,
+                    ),
                   ),
-                ),
 
-                const SizedBox(height: 30),
-              ],
+                  const SizedBox(height: 30),
+                ],
+              ),
             ),
           ),
         );
@@ -145,23 +150,23 @@ class _ReportsPageState extends State<ReportsPage> {
     );
   }
 
-  // ============================================================
-  // 🔹 CARD LIST ITEM
-  // ============================================================
   Widget _buildReportItem(Map<String, dynamic> report) {
-    final date = DateTime.tryParse(report["created_at"] ?? "");
+    final date = DateTime.tryParse(report["created_at"]?.toString() ?? "");
+
     final formattedDate = date != null
         ? DateFormat("d/M/yy").format(date)
         : "-";
 
     return GestureDetector(
-      onTap: () => _showReportDetail(report), // <<== BOTTOMSHEET DI SINI
+      onTap: () => _showReportDetail(report),
       child: Container(
         margin: const EdgeInsets.symmetric(vertical: 8),
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: Colors.white,
-          border: Border.all(color: Colors.grey[300]!),
+          border: Border.all(
+            color: Colors.grey.shade300,
+          ),
           borderRadius: BorderRadius.circular(14),
           boxShadow: [
             BoxShadow(
@@ -176,31 +181,43 @@ class _ReportsPageState extends State<ReportsPage> {
           children: [
             Text(
               formattedDate,
-              style: GoogleFonts.rubik(fontSize: 12, color: Colors.grey[500]),
+              style: GoogleFonts.rubik(
+                fontSize: 12,
+                color: Colors.grey.shade500,
+              ),
             ),
+
             const SizedBox(height: 6),
+
             Text(
-              report["title"] ?? "-",
+              report["title"]?.toString() ?? "-",
               style: GoogleFonts.rubik(
                 fontWeight: FontWeight.bold,
                 fontSize: 16,
               ),
             ),
+
             const SizedBox(height: 6),
+
             Text(
-              report["content"] ?? "-",
+              report["content"]?.toString() ?? "-",
               maxLines: 3,
               overflow: TextOverflow.ellipsis,
               style: GoogleFonts.rubik(
                 fontSize: 14,
-                color: Colors.grey[700],
+                color: Colors.grey.shade700,
                 height: 1.4,
               ),
             ),
+
             const SizedBox(height: 10),
+
             Text(
               "Tap untuk melihat detail",
-              style: GoogleFonts.rubik(color: Colors.teal, fontSize: 13),
+              style: GoogleFonts.rubik(
+                color: Colors.teal,
+                fontSize: 13,
+              ),
             ),
           ],
         ),
@@ -208,23 +225,72 @@ class _ReportsPageState extends State<ReportsPage> {
     );
   }
 
-  // ============================================================
-  // 🔹 MAIN BUILD
-  // ============================================================
+  Widget _buildEmptyState() {
+    return Center(
+      child: Text(
+        "Belum ada laporan perkembangan",
+        style: GoogleFonts.rubik(
+          color: Colors.grey.shade600,
+          fontSize: 14,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildCreateButton() {
+    return ElevatedButton(
+      style: ElevatedButton.styleFrom(
+        backgroundColor: const Color(0xFF00A795),
+        foregroundColor: Colors.white,
+        padding: const EdgeInsets.symmetric(
+          vertical: 14,
+        ),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+        ),
+      ),
+      onPressed: () async {
+        final result = await Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (_) => const TambahLaporanPage(),
+          ),
+        );
+
+        if (result == true) {
+          await _loadOfflineReports();
+        }
+      },
+      child: Text(
+        "+ Buat Laporan Baru",
+        style: GoogleFonts.rubik(
+          fontWeight: FontWeight.bold,
+          fontSize: 15,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.white,
+
       body: SafeArea(
         child: Column(
           children: [
-            // Header
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+              padding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 20,
+              ),
               decoration: const BoxDecoration(
                 color: Colors.white,
                 border: Border(
-                  bottom: BorderSide(color: Colors.grey, width: 0.3),
+                  bottom: BorderSide(
+                    color: Colors.grey,
+                    width: 0.3,
+                  ),
                 ),
               ),
               child: Row(
@@ -236,7 +302,9 @@ class _ReportsPageState extends State<ReportsPage> {
                       color: Colors.black,
                     ),
                   ),
+
                   const Spacer(),
+
                   Text(
                     "Laporan Perkembangan",
                     style: GoogleFonts.rubik(
@@ -245,56 +313,35 @@ class _ReportsPageState extends State<ReportsPage> {
                       color: Colors.black,
                     ),
                   ),
+
                   const Spacer(),
+
+                  const SizedBox(width: 24),
                 ],
               ),
             ),
 
             Expanded(
               child: _isLoading
-                  ? const Center(child: CircularProgressIndicator())
-                  : _errorMessage != null
-                  ? Center(
-                      child: Text(
-                        _errorMessage!,
-                        style: GoogleFonts.rubik(color: Colors.red),
+                  ? const Center(
+                      child: CircularProgressIndicator(
+                        color: Color(0xFF00A795),
                       ),
                     )
                   : ListView(
                       padding: const EdgeInsets.all(16),
                       children: [
-                        ElevatedButton(
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.teal[200],
-                            foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(vertical: 14),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                          ),
-                          onPressed: () async {
-                            final result = await Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => const TambahLaporanPage(),
-                              ),
-                            );
-                            if (result == true) {
-                              _fetchReports();
-                            }
-                          },
-                          child: Text(
-                            "+ Buat Laporan Baru",
-                            style: GoogleFonts.rubik(
-                              fontWeight: FontWeight.bold,
-                              fontSize: 15,
-                            ),
-                          ),
-                        ),
+                        _buildCreateButton(),
 
                         const SizedBox(height: 16),
 
-                        ..._reports.map(_buildReportItem),
+                        if (_reports.isEmpty)
+                          SizedBox(
+                            height: MediaQuery.of(context).size.height * 0.45,
+                            child: _buildEmptyState(),
+                          )
+                        else
+                          ..._reports.map(_buildReportItem),
                       ],
                     ),
             ),

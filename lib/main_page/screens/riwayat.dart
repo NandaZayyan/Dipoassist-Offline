@@ -1,9 +1,7 @@
-import 'dart:convert';
-import 'package:dipoassist/services/auth_service.dart';
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:http/http.dart' as http;
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:intl/intl.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:dropdown_button2/dropdown_button2.dart';
@@ -16,99 +14,97 @@ class RiwayatPage extends StatefulWidget {
 }
 
 class _RiwayatPageState extends State<RiwayatPage> {
-  final _storage = const FlutterSecureStorage();
+  final Random _random = Random();
+
+  List<SignalHistory> _allHistories = [];
   List<SignalHistory> _histories = [];
+
   bool _isLoading = true;
-  String? _error;
-  String? _userId;
-
-  int _currentPage = 1;
-  int _totalPages = 1;
-
   String _selectedLabel = "";
 
   final List<String> labels = [
     "",
-    "Mual",
-    "Panas",
-    "Dingin",
-    "Sesak",
-    "Toilet",
-    "Tidur",
-    "Lapar",
     "Panggil Dokter",
-    "Saya Haus",
-    "Sakit Kepala",
+    "Tidur",
+    "Dingin",
   ];
 
   @override
   void initState() {
     super.initState();
-    _loadUserIdAndFetchHistory();
+    _loadOfflineHistory();
   }
 
-  Future<void> _loadUserIdAndFetchHistory() async {
-    try {
-      final userId = await AuthService.getUserId();
-      final token = await AuthService.getToken();
+  Future<void> _loadOfflineHistory() async {
+    await Future.delayed(const Duration(milliseconds: 400));
 
-      if (userId == null || token == null) {
-        setState(() {
-          _error = "User ID atau token tidak ditemukan, silakan login ulang.";
-          _isLoading = false;
-        });
-        return;
-      }
+    final now = DateTime.now();
 
-      setState(() => _userId = userId);
+    _allHistories = [
+      SignalHistory(
+        id: 1,
+        predictedLabel: "Panggil Dokter",
+        emgSignal: _generateDummySignal(seed: 1),
+        createdAt: now.subtract(const Duration(minutes: 5)),
+      ),
+      SignalHistory(
+        id: 2,
+        predictedLabel: "Panggil Dokter",
+        emgSignal: _generateDummySignal(seed: 2),
+        createdAt: now.subtract(const Duration(minutes: 12)),
+      ),
+      SignalHistory(
+        id: 3,
+        predictedLabel: "Panggil Dokter",
+        emgSignal: _generateDummySignal(seed: 3),
+        createdAt: now.subtract(const Duration(minutes: 20)),
+      ),
+      SignalHistory(
+        id: 4,
+        predictedLabel: "Tidur",
+        emgSignal: _generateDummySignal(seed: 4),
+        createdAt: now.subtract(const Duration(minutes: 35)),
+      ),
+      SignalHistory(
+        id: 5,
+        predictedLabel: "Dingin",
+        emgSignal: _generateDummySignal(seed: 5),
+        createdAt: now.subtract(const Duration(minutes: 50)),
+      ),
+    ];
 
-      await _fetchHistory(userId, token);
-    } catch (e) {
-      setState(() {
-        _error = "Terjadi kesalahan: $e";
-        _isLoading = false;
-      });
-    }
+    if (!mounted) return;
+
+    setState(() {
+      _histories = List.from(_allHistories);
+      _isLoading = false;
+    });
   }
 
-  Future<void> _fetchHistory(String userId, String token) async {
-    try {
-      final url =
-          "https://api.dipoassist.cloud/api/history/user/$userId?page=$_currentPage&label=$_selectedLabel";
+  List<double> _generateDummySignal({required int seed}) {
+    final random = Random(seed);
 
-      final res = await http.get(
-        Uri.parse(url),
-        headers: {"Authorization": "Bearer $token"},
-      );
+    return List.generate(50, (index) {
+      final baseWave = 45 + sin(index * 0.25) * 20;
+      final noise = random.nextDouble() * 15;
+      return baseWave + noise;
+    });
+  }
 
-      if (res.statusCode == 200) {
-        final data = jsonDecode(res.body);
+  void _applyFilter(String value) {
+    setState(() {
+      _selectedLabel = value;
 
-        final List<dynamic> rawList = data["data"];
-        final pagination = data["pagination"];
-
-        setState(() {
-          _histories = rawList.map((e) => SignalHistory.fromJson(e)).toList();
-
-          _totalPages = pagination["totalPages"] ?? 1;
-        });
+      if (_selectedLabel.isEmpty) {
+        _histories = List.from(_allHistories);
       } else {
-        setState(() {
-          _error = "Gagal memuat data.";
-        });
+        _histories = _allHistories
+            .where((item) => item.predictedLabel == _selectedLabel)
+            .toList();
       }
-    } catch (e) {
-      setState(() {
-        _error = "Terjadi kesalahan: $e";
-      });
-    } finally {
-      setState(() => _isLoading = false);
-    }
+    });
   }
 
-  // ===================================================
-  // 🔹 Modern Dropdown SCROLLABLE
-  // ===================================================
   Widget _buildLabelFilter() {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
@@ -116,8 +112,10 @@ class _RiwayatPageState extends State<RiwayatPage> {
         child: DropdownButton2<String>(
           isExpanded: true,
           value: _selectedLabel,
-          style: GoogleFonts.rubik(fontSize: 14, color: Colors.black87),
-
+          style: GoogleFonts.rubik(
+            fontSize: 14,
+            color: Colors.black87,
+          ),
           buttonStyleData: ButtonStyleData(
             height: 50,
             padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -127,25 +125,21 @@ class _RiwayatPageState extends State<RiwayatPage> {
               color: Colors.white,
             ),
           ),
-
           dropdownStyleData: DropdownStyleData(
-            maxHeight: 250, // 🔹 BIKIN DROPDOWN SCROLLABLE
+            maxHeight: 250,
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(14),
               color: Colors.white,
             ),
           ),
-
           menuItemStyleData: const MenuItemStyleData(
             height: 45,
             padding: EdgeInsets.symmetric(horizontal: 16),
           ),
-
           hint: Text(
             "Filter Label",
             style: GoogleFonts.rubik(color: Colors.grey[600]),
           ),
-
           items: labels
               .map(
                 (label) => DropdownMenuItem(
@@ -154,105 +148,17 @@ class _RiwayatPageState extends State<RiwayatPage> {
                 ),
               )
               .toList(),
-
-          onChanged: (value) async {
-            final token = await AuthService.getToken();
-
-            setState(() {
-              _selectedLabel = value ?? "";
-              _currentPage = 1;
-              _isLoading = true;
-            });
-
-            if (_userId != null && token != null) {
-              _fetchHistory(_userId!, token);
-            }
+          onChanged: (value) {
+            _applyFilter(value ?? "");
           },
         ),
       ),
     );
   }
 
-  Widget _buildPagination() {
-    return Padding(
-      padding: const EdgeInsets.all(16),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          // ================= PREV =================
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: _currentPage > 1
-                  ? const Color(0xFF00A795) // aktif
-                  : Colors.grey.shade300, // disabled
-              foregroundColor: _currentPage > 1
-                  ? Colors
-                        .white // 🔥 teks putih saat aktif
-                  : Colors.grey.shade600, // teks abu saat disabled
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
-              ),
-            ),
-            onPressed: _currentPage > 1
-                ? () async {
-                    final token = await AuthService.getToken();
-                    setState(() {
-                      _currentPage--;
-                      _isLoading = true;
-                    });
-                    if (_userId != null && token != null) {
-                      _fetchHistory(_userId!, token);
-                    }
-                  }
-                : null,
-            child: const Text("Prev"),
-          ),
-
-          // PAGE INFO
-          Text(
-            "Page $_currentPage / $_totalPages",
-            style: GoogleFonts.rubik(fontSize: 14),
-          ),
-
-          // ================= NEXT =================
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: _currentPage < _totalPages
-                  ? const Color(0xFF00A795)
-                  : Colors.grey.shade300,
-              foregroundColor: _currentPage < _totalPages
-                  ? Colors
-                        .white // 🔥 teks putih saat aktif
-                  : Colors.grey.shade600,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10),
-              ),
-            ),
-            onPressed: _currentPage < _totalPages
-                ? () async {
-                    final token = await AuthService.getToken();
-                    setState(() {
-                      _currentPage++;
-                      _isLoading = true;
-                    });
-                    if (_userId != null && token != null) {
-                      _fetchHistory(_userId!, token);
-                    }
-                  }
-                : null,
-            child: const Text("Next"),
-          ),
-        ],
-      ),
-    );
-  }
-
-  // ===================================================
-  // 🔹 Card Item
-  // ===================================================
-  Widget _buildCard(SignalHistory h) {
+  Widget _buildCard(SignalHistory history) {
     return GestureDetector(
-      onTap: () => _showDetail(h),
+      onTap: () => _showDetail(history),
       child: Container(
         margin: const EdgeInsets.symmetric(vertical: 8),
         padding: const EdgeInsets.all(16),
@@ -272,12 +178,15 @@ class _RiwayatPageState extends State<RiwayatPage> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              DateFormat("d/M/yy HH:mm").format(h.createdAt),
-              style: GoogleFonts.rubik(fontSize: 12, color: Colors.grey[500]),
+              DateFormat("d/M/yy HH:mm").format(history.createdAt),
+              style: GoogleFonts.rubik(
+                fontSize: 12,
+                color: Colors.grey[500],
+              ),
             ),
             const SizedBox(height: 4),
             Text(
-              h.predictedLabel.replaceAll("_", " "),
+              history.predictedLabel,
               style: GoogleFonts.rubik(
                 fontSize: 16,
                 fontWeight: FontWeight.bold,
@@ -287,7 +196,10 @@ class _RiwayatPageState extends State<RiwayatPage> {
             const SizedBox(height: 6),
             Text(
               "Tap untuk melihat detail grafik",
-              style: GoogleFonts.rubik(fontSize: 13, color: Colors.grey[600]),
+              style: GoogleFonts.rubik(
+                fontSize: 13,
+                color: Colors.grey[600],
+              ),
             ),
           ],
         ),
@@ -295,9 +207,6 @@ class _RiwayatPageState extends State<RiwayatPage> {
     );
   }
 
-  // ===================================================
-  // 🔹 Detail BottomSheet
-  // ===================================================
   void _showDetail(SignalHistory history) {
     showModalBottomSheet(
       context: context,
@@ -325,7 +234,7 @@ class _RiwayatPageState extends State<RiwayatPage> {
                   ),
                 ),
                 Text(
-                  history.predictedLabel.replaceAll("_", " ").toUpperCase(),
+                  history.predictedLabel.toUpperCase(),
                   style: GoogleFonts.rubik(
                     fontSize: 20,
                     fontWeight: FontWeight.bold,
@@ -352,6 +261,8 @@ class _RiwayatPageState extends State<RiwayatPage> {
                   height: 200,
                   child: LineChart(
                     LineChartData(
+                      minY: 0,
+                      maxY: 100,
                       gridData: FlGridData(show: false),
                       titlesData: FlTitlesData(show: false),
                       borderData: FlBorderData(show: false),
@@ -361,21 +272,26 @@ class _RiwayatPageState extends State<RiwayatPage> {
                               .asMap()
                               .entries
                               .map(
-                                (e) => FlSpot(
-                                  e.key.toDouble(),
-                                  e.value.toDouble(),
+                                (entry) => FlSpot(
+                                  entry.key.toDouble(),
+                                  entry.value.toDouble(),
                                 ),
                               )
                               .toList(),
                           isCurved: true,
                           color: const Color(0xFF00A795),
+                          barWidth: 3,
                           dotData: FlDotData(show: false),
-                          belowBarData: BarAreaData(show: false),
+                          belowBarData: BarAreaData(
+                            show: true,
+                            color: const Color(0xFF00A795).withOpacity(0.15),
+                          ),
                         ),
                       ],
                     ),
                   ),
                 ),
+                const SizedBox(height: 20),
               ],
             ),
           ),
@@ -384,9 +300,19 @@ class _RiwayatPageState extends State<RiwayatPage> {
     );
   }
 
-  // ===================================================
-  // 🔹 MAIN BUILD
-  // ===================================================
+  Widget _buildPaginationInfo() {
+    return Padding(
+      padding: const EdgeInsets.all(16),
+      child: Text(
+        "Menampilkan ${_histories.length} riwayat sinyal offline",
+        style: GoogleFonts.rubik(
+          fontSize: 13,
+          color: Colors.grey[600],
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -408,13 +334,8 @@ class _RiwayatPageState extends State<RiwayatPage> {
       body: SafeArea(
         child: _isLoading
             ? const Center(
-                child: CircularProgressIndicator(color: Color(0xFF00A795)),
-              )
-            : _error != null
-            ? Center(
-                child: Text(
-                  _error!,
-                  style: GoogleFonts.rubik(color: Colors.red, fontSize: 16),
+                child: CircularProgressIndicator(
+                  color: Color(0xFF00A795),
                 ),
               )
             : Column(
@@ -434,11 +355,12 @@ class _RiwayatPageState extends State<RiwayatPage> {
                         : ListView.builder(
                             padding: const EdgeInsets.all(16),
                             itemCount: _histories.length,
-                            itemBuilder: (context, i) =>
-                                _buildCard(_histories[i]),
+                            itemBuilder: (context, index) {
+                              return _buildCard(_histories[index]);
+                            },
                           ),
                   ),
-                  _buildPagination(),
+                  _buildPaginationInfo(),
                 ],
               ),
       ),
@@ -446,9 +368,6 @@ class _RiwayatPageState extends State<RiwayatPage> {
   }
 }
 
-// ===================================================
-// 🔹 Model
-// ===================================================
 class SignalHistory {
   final int id;
   final String predictedLabel;
@@ -461,44 +380,4 @@ class SignalHistory {
     required this.emgSignal,
     required this.createdAt,
   });
-
-  factory SignalHistory.fromJson(Map<String, dynamic> json) {
-    dynamic rawSignal = json['emg_signal'];
-
-    List<double> parsedSignal = [];
-
-    if (rawSignal is String) {
-      try {
-        final decoded = jsonDecode(rawSignal);
-        if (decoded is List) {
-          parsedSignal = decoded
-              .map((e) => double.tryParse(e.toString()) ?? 0.0)
-              .toList();
-        }
-      } catch (_) {
-        parsedSignal = [];
-      }
-    } else if (rawSignal is List) {
-      parsedSignal = rawSignal
-          .map((e) => double.tryParse(e.toString()) ?? 0.0)
-          .toList();
-    }
-
-    return SignalHistory(
-      id: json['id'] is int
-          ? json['id']
-          : int.tryParse(json['id'].toString()) ?? 0,
-      predictedLabel: json['predicted_label']?.toString() ?? '',
-      emgSignal: parsedSignal,
-      createdAt:
-          DateTime.tryParse(json['created_at'].toString()) ?? DateTime.now(),
-    );
-  }
-
-  Map<String, dynamic> toJson() => {
-    "id": id,
-    "predicted_label": predictedLabel,
-    "emg_signal": emgSignal,
-    "created_at": createdAt.toIso8601String(),
-  };
 }

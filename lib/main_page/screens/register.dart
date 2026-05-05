@@ -1,7 +1,5 @@
-import 'dart:convert';
 import 'package:dipoassist/main_page/screens/login.dart';
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:dipoassist/landing_page/widget/navigatonlandingpage.dart';
@@ -14,14 +12,16 @@ class RegisterScreen extends StatefulWidget {
 }
 
 class _RegisterScreenState extends State<RegisterScreen> {
-  final _nameController = TextEditingController();
-  final _emailController = TextEditingController();
-  final _usernameController = TextEditingController();
-  final _passwordController = TextEditingController();
-  final _phoneController = TextEditingController();
-  final _storage = const FlutterSecureStorage();
+  final TextEditingController _nameController = TextEditingController();
+  final TextEditingController _emailController = TextEditingController();
+  final TextEditingController _usernameController = TextEditingController();
+  final TextEditingController _passwordController = TextEditingController();
+  final TextEditingController _phoneController = TextEditingController();
+
+  final FlutterSecureStorage _storage = const FlutterSecureStorage();
 
   bool _isLoading = false;
+  bool _obscurePassword = true;
 
   bool _validateInputs() {
     if (_nameController.text.trim().isEmpty) {
@@ -30,12 +30,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
     }
 
     final email = _emailController.text.trim();
+
     if (email.isEmpty) {
       _showErrorNotif("Email wajib diisi");
       return false;
     }
 
     final emailRegex = RegExp(r"^[\w\.-]+@[\w\.-]+\.\w+$");
+
     if (!emailRegex.hasMatch(email)) {
       _showErrorNotif("Format email tidak valid");
       return false;
@@ -47,21 +49,25 @@ class _RegisterScreenState extends State<RegisterScreen> {
     }
 
     final phone = _phoneController.text.trim();
+
     if (phone.isEmpty) {
       _showErrorNotif("Nomor telepon wajib diisi");
       return false;
     }
+
     if (phone.length < 10) {
       _showErrorNotif("Nomor telepon minimal 10 digit");
       return false;
     }
 
-    final pass = _passwordController.text.trim();
-    if (pass.isEmpty) {
+    final password = _passwordController.text.trim();
+
+    if (password.isEmpty) {
       _showErrorNotif("Password wajib diisi");
       return false;
     }
-    if (pass.length < 3) {
+
+    if (password.length < 3) {
       _showErrorNotif("Password minimal 3 karakter");
       return false;
     }
@@ -69,84 +75,120 @@ class _RegisterScreenState extends State<RegisterScreen> {
     return true;
   }
 
-  // ==========================
-  // REGISTER API CALL
-  // ==========================
   Future<void> _register() async {
-    setState(() => _isLoading = true);
+    if (!_validateInputs()) return;
 
-    try {
-      final response = await http.post(
-        Uri.parse("https://api.dipoassist.cloud/api/auth/register"),
-        headers: {"Content-Type": "application/json"},
-        body: jsonEncode({
-          "name": _nameController.text.trim(),
-          "email": _emailController.text.trim(),
-          "username": _usernameController.text.trim(),
-          "password": _passwordController.text.trim(),
-          "phone_number": _phoneController.text.trim(),
-        }),
-      );
+    setState(() {
+      _isLoading = true;
+    });
 
-      final data = jsonDecode(response.body);
+    await Future.delayed(const Duration(milliseconds: 500));
 
-      if (response.statusCode == 201) {
-        final token = data["token"];
-        final userId = data["id"].toString();
+    final name = _nameController.text.trim();
+    final email = _emailController.text.trim();
+    final username = _usernameController.text.trim();
+    final password = _passwordController.text.trim();
+    final phone = _phoneController.text.trim();
 
-        await _storage.write(key: "auth_token", value: token);
-        await _storage.write(key: "user_id", value: userId);
+    await _storage.write(key: "auth_token", value: "dummy_token_register");
+    await _storage.write(key: "user_id", value: "1");
+    await _storage.write(key: "user_name", value: name);
+    await _storage.write(key: "user_email", value: email);
+    await _storage.write(key: "user_username", value: username);
+    await _storage.write(key: "user_phone", value: phone);
+    await _storage.write(key: "user_role", value: "user");
+    await _storage.write(key: "offline_password", value: password);
 
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: const Text(
-                "Pendaftaran berhasil! Silakan login.",
-                style: TextStyle(color: Colors.white),
-              ),
-              backgroundColor: Colors.green,
-              behavior: SnackBarBehavior.floating,
-              margin: const EdgeInsets.all(16),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-            ),
-          );
+    await _storage.write(key: "offline_name", value: name);
+    await _storage.write(key: "offline_email", value: email);
+    await _storage.write(key: "offline_username", value: username);
+    await _storage.write(key: "offline_phone", value: phone);
 
-          Navigator.pushReplacement(
-            context,
-            MaterialPageRoute(builder: (_) => const LoginScreen()),
-          );
-        }
-      } else {
-        final message = data["meta"]?["message"] ?? "Pendaftaran gagal";
-        if (mounted) _showErrorNotif(message);
-      }
-    } catch (e) {
-      if (mounted) _showErrorNotif("Terjadi kesalahan: $e");
-    } finally {
-      setState(() => _isLoading = false);
-    }
+    if (!mounted) return;
+
+    setState(() {
+      _isLoading = false;
+    });
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          "Pendaftaran berhasil! Silakan login.",
+          style: GoogleFonts.rubik(color: Colors.white),
+        ),
+        backgroundColor: Colors.green,
+        behavior: SnackBarBehavior.floating,
+        margin: const EdgeInsets.all(16),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+        ),
+        duration: const Duration(seconds: 2),
+      ),
+    );
+
+    await Future.delayed(const Duration(milliseconds: 700));
+
+    if (!mounted) return;
+
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(builder: (_) => const LoginScreen()),
+    );
   }
 
-  // ==========================
-  // SNACKBAR ERROR
-  // ==========================
   void _showErrorNotif(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(message, style: const TextStyle(color: Colors.white)),
+        content: Text(
+          message,
+          style: GoogleFonts.rubik(color: Colors.white),
+        ),
         backgroundColor: Colors.redAccent,
         behavior: SnackBarBehavior.floating,
         margin: const EdgeInsets.all(16),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+        ),
+        duration: const Duration(seconds: 3),
       ),
     );
   }
 
-  // ==========================
-  // UI FORM
-  // ==========================
+  Widget _buildTextField(
+    TextEditingController controller,
+    String hintText, {
+    bool obscureText = false,
+    TextInputType keyboardType = TextInputType.text,
+    Widget? suffixIcon,
+  }) {
+    return TextField(
+      controller: controller,
+      obscureText: obscureText,
+      keyboardType: keyboardType,
+      decoration: InputDecoration(
+        hintText: hintText,
+        filled: true,
+        fillColor: Colors.grey[100],
+        suffixIcon: suffixIcon,
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(12),
+          borderSide: BorderSide.none,
+        ),
+      ),
+      style: GoogleFonts.rubik(fontSize: 16),
+    );
+  }
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _emailController.dispose();
+    _usernameController.dispose();
+    _passwordController.dispose();
+    _phoneController.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     const Color primaryColor = Color(0xFF00A795);
@@ -158,7 +200,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
         child: GestureDetector(
           onTap: () => FocusScope.of(context).unfocus(),
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+            padding: const EdgeInsets.symmetric(
+              horizontal: 24,
+              vertical: 16,
+            ),
             physics: const BouncingScrollPhysics(),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -190,40 +235,72 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
                 const SizedBox(height: 48),
 
-                _buildTextField(_nameController, "Nama Lengkap"),
+                _buildTextField(
+                  _nameController,
+                  "Nama Lengkap",
+                ),
+
                 const SizedBox(height: 16),
+
                 _buildTextField(
                   _emailController,
                   "Email",
                   keyboardType: TextInputType.emailAddress,
                 ),
+
                 const SizedBox(height: 16),
-                _buildTextField(_usernameController, "Username"),
+
+                _buildTextField(
+                  _usernameController,
+                  "Username",
+                ),
+
                 const SizedBox(height: 16),
+
                 _buildTextField(
                   _phoneController,
                   "Nomor Telepon",
                   keyboardType: TextInputType.phone,
                 ),
+
                 const SizedBox(height: 16),
+
                 _buildTextField(
                   _passwordController,
                   "Password",
-                  obscureText: true,
+                  obscureText: _obscurePassword,
+                  suffixIcon: IconButton(
+                    icon: Icon(
+                      _obscurePassword
+                          ? Icons.visibility_off
+                          : Icons.visibility,
+                      color: Colors.grey,
+                    ),
+                    onPressed: () {
+                      setState(() {
+                        _obscurePassword = !_obscurePassword;
+                      });
+                    },
+                  ),
                 ),
+
                 const SizedBox(height: 24),
 
                 _isLoading
-                    ? const Center(child: CircularProgressIndicator())
+                    ? const Center(
+                        child: CircularProgressIndicator(
+                          color: primaryColor,
+                        ),
+                      )
                     : SizedBox(
                         width: double.infinity,
                         child: ElevatedButton(
-                          onPressed: () {
-                            if (_validateInputs()) _register();
-                          },
+                          onPressed: _register,
                           style: ElevatedButton.styleFrom(
                             backgroundColor: primaryColor,
-                            padding: const EdgeInsets.symmetric(vertical: 16),
+                            padding: const EdgeInsets.symmetric(
+                              vertical: 16,
+                            ),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(12),
                             ),
@@ -242,8 +319,12 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 const SizedBox(height: 32),
 
                 const Center(
-                  child: Text("OR", style: TextStyle(color: Colors.grey)),
+                  child: Text(
+                    "OR",
+                    style: TextStyle(color: Colors.grey),
+                  ),
                 ),
+
                 const SizedBox(height: 8),
 
                 Center(
@@ -251,7 +332,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     onPressed: () {
                       Navigator.pushReplacement(
                         context,
-                        MaterialPageRoute(builder: (_) => const LoginScreen()),
+                        MaterialPageRoute(
+                          builder: (_) => const LoginScreen(),
+                        ),
                       );
                     },
                     child: Text.rich(
@@ -276,29 +359,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
           ),
         ),
       ),
-    );
-  }
-
-  Widget _buildTextField(
-    TextEditingController controller,
-    String hintText, {
-    bool obscureText = false,
-    TextInputType keyboardType = TextInputType.text,
-  }) {
-    return TextField(
-      controller: controller,
-      obscureText: obscureText,
-      keyboardType: keyboardType,
-      decoration: InputDecoration(
-        hintText: hintText,
-        filled: true,
-        fillColor: Colors.grey[100],
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide.none,
-        ),
-      ),
-      style: GoogleFonts.rubik(fontSize: 16),
     );
   }
 }

@@ -1,13 +1,14 @@
-import 'dart:convert';
+import 'dart:async';
+import 'dart:math';
+
 import 'package:dipoassist/main_page/screens/gambarinteraktif.dart';
 import 'package:dipoassist/main_page/screens/phrases.dart';
 import 'package:dipoassist/main_page/screens/report.dart';
 import 'package:dipoassist/main_page/screens/schedules.dart';
 import 'package:dipoassist/main_page/widget/navigation.dart';
-import 'package:dipoassist/services/auth_service.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:web_socket_channel/web_socket_channel.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 
@@ -18,136 +19,170 @@ class Beranda extends StatefulWidget {
   State<Beranda> createState() => _BerandaState();
 }
 
-class _BerandaState extends State<Beranda> with SingleTickerProviderStateMixin {
-  late Future<Map<String, dynamic>?> _userFuture;
-  WebSocketChannel? _channel;
-  String _prediction = "Menunggu prediksi...";
-  List<double> _predictionHistory = [];
-  bool _isConnected = false;
-
-  late AnimationController _pulseController;
-
-  // 🔥 Text-to-Speech
+class _BerandaState extends State<Beranda> {
+  final FlutterSecureStorage _storage = const FlutterSecureStorage();
   final FlutterTts _flutterTts = FlutterTts();
+  final Random _random = Random();
+
+  Timer? _signalTimer;
+
+  static const String _dummyPrediction = "Dingin";
+  static const int _maxSignalPoints = 50;
+  static const Duration _signalUpdateInterval = Duration(seconds: 5);
+
+  String _userName = "Nanda";
+  String _prediction = _dummyPrediction;
+
+  bool _isConnected = true;
   bool _isMuted = false;
+  bool _ttsReady = false;
+  bool _isSpeaking = false;
+
+  List<double> _signalHistory = [];
 
   @override
   void initState() {
     super.initState();
-    _userFuture = AuthService.getUser();
-    _initWebSocket();
-    _initTTS();
 
-    _pulseController = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 2),
-    )..repeat(reverse: true);
+    _loadUserName();
+    _generateInitialSignal();
+    _startRandomSignal();
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _initTTS();
+    });
   }
 
-  void _initTTS() async {
-    await _flutterTts.setLanguage("id-ID");
-    await _flutterTts.setPitch(1.0);
-    await _flutterTts.setSpeechRate(0.4);
+  Future<void> _loadUserName() async {
+    final storedName = await _storage.read(key: "user_name");
+
+    if (!mounted) return;
+
+    setState(() {
+      _userName = storedName ?? "Nanda";
+    });
   }
 
-  Future<void> _speakPrediction(String text) async {
-    if (_isMuted) return;
-    if (text.isEmpty) return;
-
-    await _flutterTts.stop();
-    await _flutterTts.speak(text);
+  void _generateInitialSignal() {
+    _signalHistory = List.generate(_maxSignalPoints, (_) {
+      return 40 + _random.nextDouble() * 40;
+    });
   }
 
-  void _initWebSocket() async {
-    try {
-      final userId = await AuthService.getUserId();
+  void _startRandomSignal() {
+    _signalTimer?.cancel();
 
-      if (userId == null) {
-        setState(() {
-          _isConnected = false;
-          _prediction = "User ID tidak ditemukan. Silakan login ulang.";
-        });
-        return;
-      }
-
-      final uri = Uri.parse("wss://api.dipoassist.cloud?userId=$userId");
-      final socket = WebSocketChannel.connect(uri);
+    _signalTimer = Timer.periodic(_signalUpdateInterval, (_) {
+      if (!mounted) return;
 
       setState(() {
-        _channel = socket;
         _isConnected = true;
-        _prediction = "Menunggu prediksi...";
+        _prediction = _dummyPrediction;
+
+        final nextValue = 40 + _random.nextDouble() * 40;
+        _signalHistory.add(nextValue);
+
+        if (_signalHistory.length > _maxSignalPoints) {
+          _signalHistory.removeAt(0);
+        }
       });
 
-      socket.stream.listen(
-        (message) {
-          if (!mounted) return;
+      _speakPrediction();
+    });
+  }
 
-          setState(() {
-            try {
-              final decoded = jsonDecode(message.toString());
-              final newPrediction =
-                  decoded["prediction"]?["predicted_label"] ??
-                  "Tidak diketahui";
+  Future<void> _initTTS() async {
+    try {
+      await _flutterTts.setLanguage("id-ID");
+      await _flutterTts.setPitch(1.0);
+      await _flutterTts.setSpeechRate(0.4);
+      await _flutterTts.awaitSpeakCompletion(true);
 
-              // 🔥 FIX MUTE (PENTING)
-              if (_isMuted) {
-                _prediction = newPrediction;
-                return;
-              }
+      _flutterTts.setStartHandler(() {
+        _isSpeaking = true;
+      });
 
-              if (!_isMuted) {
-                _speakPrediction(newPrediction);
-              }
+      _flutterTts.setCompletionHandler(() {
+        _isSpeaking = false;
+      });
 
-              _prediction = newPrediction;
+      _flutterTts.setCancelHandler(() {
+        _isSpeaking = false;
+      });
 
-              final features = decoded["data"]?["features"];
-              if (features is List) {
-                _predictionHistory = features
-                    .map((e) => double.tryParse(e.toString()) ?? 0.0)
-                    .take(50)
-                    .toList();
-              }
-            } catch (e) {
-              _prediction = "Error parsing data: $e";
-            }
-          });
-        },
-        onError: (error) {
-          if (!mounted) return;
-          setState(() {
-            _isConnected = false;
-            _prediction = "Terjadi error koneksi: $error";
-          });
-        },
-        onDone: () {
-          if (!mounted) return;
-          setState(() {
-            _isConnected = false;
-            _prediction = "Koneksi WebSocket ditutup. Menghubungkan ulang...";
-          });
-          Future.delayed(const Duration(seconds: 5), () {
-            if (mounted) _initWebSocket();
-          });
-        },
-      );
-    } catch (e) {
+      _flutterTts.setErrorHandler((message) {
+        debugPrint("TTS error: $message");
+        _isSpeaking = false;
+      });
+
+      await Future.delayed(const Duration(milliseconds: 700));
+
+      if (!mounted) return;
+
       setState(() {
-        _isConnected = false;
-        _prediction = "Gagal terhubung ke server: $e";
+        _ttsReady = true;
       });
-      Future.delayed(const Duration(seconds: 5), () {
-        if (mounted) _initWebSocket();
+    } catch (e) {
+      debugPrint("TTS init failed: $e");
+
+      if (!mounted) return;
+
+      setState(() {
+        _ttsReady = false;
+        _isMuted = true;
       });
+    }
+  }
+
+  Future<void> _speakPrediction() async {
+    if (!mounted) return;
+    if (!_ttsReady) return;
+    if (_isMuted) return;
+    if (_isSpeaking) return;
+
+    try {
+      _isSpeaking = true;
+
+      final result = await _flutterTts.speak(_dummyPrediction);
+
+      if (result == 0) {
+        debugPrint("TTS speak gagal dijalankan");
+      }
+    } catch (e) {
+      debugPrint("TTS speak failed: $e");
+    } finally {
+      _isSpeaking = false;
+    }
+  }
+
+  Future<void> _safeStopTTS() async {
+    if (!_ttsReady) return;
+
+    try {
+      await _flutterTts.stop();
+    } catch (e) {
+      debugPrint("TTS stop failed: $e");
+    } finally {
+      _isSpeaking = false;
+    }
+  }
+
+  Future<void> _toggleMute() async {
+    setState(() {
+      _isMuted = !_isMuted;
+    });
+
+    if (_isMuted) {
+      await _safeStopTTS();
+    } else {
+      await _speakPrediction();
     }
   }
 
   @override
   void dispose() {
-    _channel?.sink.close();
-    _pulseController.dispose();
-    _flutterTts.stop();
+    _signalTimer?.cancel();
+    unawaited(_safeStopTTS());
     super.dispose();
   }
 
@@ -169,26 +204,14 @@ class _BerandaState extends State<Beranda> with SingleTickerProviderStateMixin {
               ),
             ),
           ),
+
           SafeArea(
             child: SingleChildScrollView(
               padding: const EdgeInsets.symmetric(horizontal: 24.0),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  FutureBuilder<Map<String, dynamic>?>(
-                    future: _userFuture,
-                    builder: (context, snapshot) {
-                      if (snapshot.connectionState == ConnectionState.waiting) {
-                        return const Padding(
-                          padding: EdgeInsets.all(16.0),
-                          child: CircularProgressIndicator(color: Colors.white),
-                        );
-                      }
-
-                      final name = snapshot.data?["name"] ?? "User";
-                      return _buildHeader(name);
-                    },
-                  ),
+                  _buildHeader(_userName),
                   const SizedBox(height: 20),
                   _buildPredictionCard(),
                   const SizedBox(height: 30),
@@ -203,7 +226,6 @@ class _BerandaState extends State<Beranda> with SingleTickerProviderStateMixin {
     );
   }
 
-  // === Header ===
   Widget _buildHeader(String name) {
     return Padding(
       padding: const EdgeInsets.only(top: 16.0),
@@ -214,7 +236,7 @@ class _BerandaState extends State<Beranda> with SingleTickerProviderStateMixin {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Selamat datang,',
+                "Selamat datang,",
                 style: GoogleFonts.rubik(
                   fontSize: 16,
                   fontWeight: FontWeight.w500,
@@ -231,22 +253,16 @@ class _BerandaState extends State<Beranda> with SingleTickerProviderStateMixin {
               ),
             ],
           ),
+
           IconButton(
             icon: const Icon(Icons.settings, color: Colors.white, size: 28),
             onPressed: () {
-              if (NavigationPage.navKey.currentState != null) {
-                NavigationPage.navKey.currentState!.changeTab(2);
-              } else {
-                Navigator.pushReplacement(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => NavigationPage(
-                      key: NavigationPage.navKey,
-                      initialIndex: 2,
-                    ),
-                  ),
-                );
-              }
+              Navigator.pushReplacement(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const NavigationPage(initialIndex: 2),
+                ),
+              );
             },
           ),
         ],
@@ -254,26 +270,11 @@ class _BerandaState extends State<Beranda> with SingleTickerProviderStateMixin {
     );
   }
 
-  // === KARTU PREDIKSI ===
   Widget _buildPredictionCard() {
-    String statusText;
-    Color statusColor;
-    IconData statusIcon;
-
-    if (_isConnected) {
-      statusText = "Terhubung";
-      statusColor = Colors.green;
-      statusIcon = Icons.wifi_rounded;
-    } else if (_prediction.contains("Menghubungkan") ||
-        _prediction.contains("Gagal")) {
-      statusText = "Menghubungkan ulang...";
-      statusColor = Colors.orange;
-      statusIcon = Icons.wifi_tethering_error_rounded;
-    } else {
-      statusText = "Terputus";
-      statusColor = Colors.red;
-      statusIcon = Icons.wifi_off_rounded;
-    }
+    final String statusText = _isConnected ? "Terhubung" : "Terputus";
+    final Color statusColor = _isConnected ? Colors.green : Colors.red;
+    final IconData statusIcon =
+        _isConnected ? Icons.wifi_rounded : Icons.wifi_off_rounded;
 
     return Card(
       color: Colors.white,
@@ -281,16 +282,15 @@ class _BerandaState extends State<Beranda> with SingleTickerProviderStateMixin {
       shadowColor: Colors.black.withOpacity(0.15),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(32)),
       child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 16),
         decoration: BoxDecoration(
-          color: Colors.white, // 🔥 WAJIB agar tidak ada tint hijau
+          color: Colors.white,
           borderRadius: BorderRadius.circular(32),
         ),
-        padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 16),
         child: Column(
           children: [
-            // ===== STATUS WEBSOCKET =====
             AnimatedContainer(
-              duration: const Duration(milliseconds: 500),
+              duration: const Duration(milliseconds: 300),
               curve: Curves.easeInOut,
               padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 14),
               decoration: BoxDecoration(
@@ -317,11 +317,12 @@ class _BerandaState extends State<Beranda> with SingleTickerProviderStateMixin {
 
             const SizedBox(height: 20),
 
-            // ===== CHART =====
             SizedBox(
               height: 150,
               child: LineChart(
                 LineChartData(
+                  minY: 0,
+                  maxY: 100,
                   titlesData: FlTitlesData(show: false),
                   borderData: FlBorderData(show: false),
                   gridData: FlGridData(show: true),
@@ -336,8 +337,13 @@ class _BerandaState extends State<Beranda> with SingleTickerProviderStateMixin {
                         color: const Color(0xFF00A795).withOpacity(0.2),
                       ),
                       spots: List.generate(
-                        _predictionHistory.length,
-                        (i) => FlSpot(i.toDouble(), _predictionHistory[i]),
+                        _signalHistory.length,
+                        (index) {
+                          return FlSpot(
+                            index.toDouble(),
+                            _signalHistory[index],
+                          );
+                        },
                       ),
                     ),
                   ],
@@ -347,12 +353,16 @@ class _BerandaState extends State<Beranda> with SingleTickerProviderStateMixin {
 
             const SizedBox(height: 20),
 
-            // ===== PREDIKSI =====
             Text(
-              'Prediksi Kata:',
-              style: GoogleFonts.rubik(fontSize: 14, color: Colors.grey),
+              "Prediksi Kata:",
+              style: GoogleFonts.rubik(
+                fontSize: 14,
+                color: Colors.grey,
+              ),
             ),
+
             const SizedBox(height: 6),
+
             Text(
               _prediction,
               style: GoogleFonts.rubik(
@@ -364,15 +374,8 @@ class _BerandaState extends State<Beranda> with SingleTickerProviderStateMixin {
 
             const SizedBox(height: 20),
 
-            // ===== BUTTON MUTE / UNMUTE =====
             GestureDetector(
-              onTap: () async {
-                setState(() => _isMuted = !_isMuted);
-
-                if (_isMuted) {
-                  await _flutterTts.stop();
-                }
-              },
+              onTap: _toggleMute,
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 250),
                 padding: const EdgeInsets.symmetric(
@@ -408,46 +411,58 @@ class _BerandaState extends State<Beranda> with SingleTickerProviderStateMixin {
                 ),
               ),
             ),
+
+            if (!_ttsReady)
+              Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: Text(
+                  "TTS belum aktif di perangkat",
+                  style: GoogleFonts.rubik(
+                    fontSize: 12,
+                    color: Colors.orange,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
           ],
         ),
       ),
     );
   }
 
-  // === Action Buttons ===
   Widget _buildActionButtons(BuildContext context) {
     final actions = [
       {
         "icon": Icons.tune_rounded,
         "label": "Pilih Kata / Frasa",
         "onTap": () => Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => const PhrasesScreen()),
-        ),
+              context,
+              MaterialPageRoute(builder: (_) => const PhrasesScreen()),
+            ),
       },
       {
         "icon": Icons.image_outlined,
         "label": "Gambar Interaktif",
         "onTap": () => Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => const GambarInteraktif()),
-        ),
+              context,
+              MaterialPageRoute(builder: (_) => const GambarInteraktif()),
+            ),
       },
       {
         "icon": Icons.schedule,
         "label": "Jadwal Terapi",
         "onTap": () => Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => const SchedulesScreen()),
-        ),
+              context,
+              MaterialPageRoute(builder: (_) => const SchedulesScreen()),
+            ),
       },
       {
-        "icon": Icons.report_problem_rounded,
+        "icon": Icons.assignment_add,
         "label": "Laporan Perkembangan",
         "onTap": () => Navigator.push(
-          context,
-          MaterialPageRoute(builder: (_) => const ReportsPage()),
-        ),
+              context,
+              MaterialPageRoute(builder: (_) => const ReportsPage()),
+            ),
       },
     ];
 
@@ -457,12 +472,12 @@ class _BerandaState extends State<Beranda> with SingleTickerProviderStateMixin {
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-            children: actions.take(3).map((btn) {
+            children: actions.take(3).map((button) {
               return Expanded(
                 child: _buildActionButton(
-                  icon: btn["icon"] as IconData,
-                  label: btn["label"] as String,
-                  onTap: btn["onTap"] as VoidCallback,
+                  icon: button["icon"] as IconData,
+                  label: button["label"] as String,
+                  onTap: button["onTap"] as VoidCallback,
                 ),
               );
             }).toList(),
@@ -509,9 +524,15 @@ class _BerandaState extends State<Beranda> with SingleTickerProviderStateMixin {
                   ),
                 ],
               ),
-              child: Icon(icon, color: const Color(0xFF00A795), size: 24),
+              child: Icon(
+                icon,
+                color: const Color(0xFF00A795),
+                size: 24,
+              ),
             ),
+
             const SizedBox(height: 6),
+
             Text(
               label,
               textAlign: TextAlign.center,

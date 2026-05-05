@@ -1,13 +1,6 @@
-import 'dart:io';
-import 'dart:convert';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart' show rootBundle;
-import 'package:flutter_sound/flutter_sound.dart';
-import 'package:flutter_sound/public/flutter_sound_player.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:http/http.dart' as http;
-import 'package:path_provider/path_provider.dart';
-import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:flutter_tts/flutter_tts.dart';
 
 class GambarInteraktif extends StatefulWidget {
   const GambarInteraktif({super.key});
@@ -17,95 +10,250 @@ class GambarInteraktif extends StatefulWidget {
 }
 
 class _GambarInteraktifState extends State<GambarInteraktif> {
-  final FlutterSoundPlayer _player = FlutterSoundPlayer();
-  final _storage = const FlutterSecureStorage();
+  final FlutterTts _flutterTts = FlutterTts();
 
-  bool _isPlayerReady = false;
   bool _isLoading = true;
-  String? _error;
-  List<InteractiveImage> _images = [];
+  bool _ttsReady = false;
+  bool _isSpeaking = false;
+
+  final List<InteractiveImage> _images = const [
+    InteractiveImage(
+      id: "1",
+      title: "Makan",
+      imageAsset: "assets/images/gambar interaktif/Makan.png",
+    ),
+    InteractiveImage(
+      id: "2",
+      title: "Minum",
+      imageAsset: "assets/images/gambar interaktif/Minum.png",
+    ),
+    InteractiveImage(
+      id: "3",
+      title: "Tidur",
+      imageAsset: "assets/images/gambar interaktif/Tidur.png",
+    ),
+  ];
 
   @override
   void initState() {
     super.initState();
-    _initPlayer();
-    _fetchInteractiveImages();
+    _loadOfflineImages();
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _initTTS();
+    });
   }
 
-  Future<void> _initPlayer() async {
-    await _player.openPlayer();
-    setState(() => _isPlayerReady = true);
+  Future<void> _loadOfflineImages() async {
+    await Future.delayed(const Duration(milliseconds: 400));
+
+    if (!mounted) return;
+
+    setState(() {
+      _isLoading = false;
+    });
   }
 
-  Future<void> _fetchInteractiveImages() async {
+  Future<void> _initTTS() async {
     try {
-      final token = await _storage.read(key: "auth_token");
-      if (token == null) {
-        setState(() {
-          _error = "Token tidak ditemukan. Silakan login ulang.";
-          _isLoading = false;
-        });
-        return;
-      }
+      await _flutterTts.setLanguage("id-ID");
+      await _flutterTts.setPitch(1.0);
+      await _flutterTts.setSpeechRate(0.45);
+      await _flutterTts.awaitSpeakCompletion(true);
 
-      final res = await http.get(
-        Uri.parse("https://api.dipoassist.cloud/api/interactive-images"),
-        headers: {"Authorization": "Bearer $token"},
-      );
+      _flutterTts.setStartHandler(() {
+        _isSpeaking = true;
+      });
 
-      if (res.statusCode == 200) {
-        final data = jsonDecode(res.body);
-        final List<dynamic> list = data["data"];
+      _flutterTts.setCompletionHandler(() {
+        _isSpeaking = false;
+      });
 
-        setState(() {
-          _images = list.map((e) => InteractiveImage.fromJson(e)).toList();
-          _isLoading = false;
-        });
-      } else {
-        final data = jsonDecode(res.body);
-        setState(() {
-          _error = data["meta"]?["message"] ?? "Gagal memuat data.";
-          _isLoading = false;
-        });
-      }
-    } catch (e) {
+      _flutterTts.setCancelHandler(() {
+        _isSpeaking = false;
+      });
+
+      _flutterTts.setErrorHandler((message) {
+        debugPrint("TTS error: $message");
+        _isSpeaking = false;
+      });
+
+      if (!mounted) return;
+
       setState(() {
-        _error = "Terjadi kesalahan: $e";
-        _isLoading = false;
+        _ttsReady = true;
+      });
+    } catch (e) {
+      debugPrint("TTS init failed: $e");
+
+      if (!mounted) return;
+
+      setState(() {
+        _ttsReady = false;
       });
     }
   }
 
-  /// 🔹 Fungsi play suara (sementara pakai dummy)
-  Future<void> _playDummySound() async {
-    if (!_isPlayerReady) return;
+  Future<void> _speakText(String text) async {
+    if (!_ttsReady) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            "TTS belum aktif di perangkat",
+            style: GoogleFonts.rubik(color: Colors.white),
+          ),
+          backgroundColor: Colors.orange,
+          behavior: SnackBarBehavior.floating,
+          margin: const EdgeInsets.all(16),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+          duration: const Duration(seconds: 2),
+        ),
+      );
+      return;
+    }
 
     try {
-      if (_player.isPlaying) await _player.stopPlayer();
+      if (_isSpeaking) {
+        await _flutterTts.stop();
+        _isSpeaking = false;
+      }
 
-      final filePath = await _loadAssetToFile(
-        "assets/sound/saya ingin minum.mp3",
-      );
-      await _player.startPlayer(fromURI: filePath, codec: Codec.mp3);
+      await _flutterTts.speak(text);
     } catch (e) {
-      debugPrint("❌ Gagal memutar suara: $e");
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text("Gagal memutar suara: $e")));
+      debugPrint("TTS speak failed: $e");
+
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            "Gagal memutar suara",
+            style: GoogleFonts.rubik(color: Colors.white),
+          ),
+          backgroundColor: Colors.redAccent,
+          behavior: SnackBarBehavior.floating,
+          margin: const EdgeInsets.all(16),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+          duration: const Duration(seconds: 2),
+        ),
+      );
     }
   }
 
-  Future<String> _loadAssetToFile(String assetPath) async {
-    final byteData = await rootBundle.load(assetPath);
-    final tempDir = await getTemporaryDirectory();
-    final file = File("${tempDir.path}/${assetPath.split('/').last}");
-    await file.writeAsBytes(byteData.buffer.asUint8List(), flush: true);
-    return file.path;
+  void _onImageTap(InteractiveImage item) {
+    _speakText(item.title);
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          "Anda memilih: ${item.title}",
+          style: GoogleFonts.rubik(color: Colors.white),
+        ),
+        backgroundColor: const Color(0xFF00A795),
+        behavior: SnackBarBehavior.floating,
+        margin: const EdgeInsets.all(16),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+        ),
+        duration: const Duration(seconds: 1),
+      ),
+    );
+  }
+
+  Widget _buildInteractiveCard(InteractiveImage item) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 20),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: Colors.grey.shade300,
+          width: 1,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.grey.shade200,
+            blurRadius: 8,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        children: [
+          const SizedBox(height: 12),
+
+          Text(
+            item.title,
+            style: GoogleFonts.rubik(
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+              color: Colors.black,
+            ),
+          ),
+
+          const SizedBox(height: 12),
+
+          ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: GestureDetector(
+              onTap: () => _onImageTap(item),
+              child: Image.asset(
+                item.imageAsset,
+                fit: BoxFit.cover,
+                width: double.infinity,
+                height: 220,
+                errorBuilder: (context, error, stackTrace) {
+                  return Container(
+                    height: 220,
+                    width: double.infinity,
+                    color: Colors.grey.shade100,
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(
+                          Icons.broken_image,
+                          size: 64,
+                          color: Colors.grey,
+                        ),
+                        const SizedBox(height: 8),
+                        Text(
+                          "Gambar tidak ditemukan",
+                          style: GoogleFonts.rubik(
+                            color: Colors.grey,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+
+          const SizedBox(height: 12),
+
+          Text(
+            "Tap gambar untuk memilih ${item.title}",
+            style: GoogleFonts.rubik(
+              fontSize: 13,
+              color: Colors.grey.shade600,
+            ),
+          ),
+
+          const SizedBox(height: 12),
+        ],
+      ),
+    );
   }
 
   @override
   void dispose() {
-    _player.closePlayer();
+    _flutterTts.stop();
     super.dispose();
   }
 
@@ -113,17 +261,23 @@ class _GambarInteraktifState extends State<GambarInteraktif> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.white,
+
       body: SafeArea(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // 🔹 Header
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+              padding: const EdgeInsets.symmetric(
+                horizontal: 16,
+                vertical: 18,
+              ),
               decoration: const BoxDecoration(
                 color: Colors.white,
                 border: Border(
-                  bottom: BorderSide(color: Colors.grey, width: 0.3),
+                  bottom: BorderSide(
+                    color: Colors.grey,
+                    width: 0.3,
+                  ),
                 ),
               ),
               child: Row(
@@ -135,7 +289,9 @@ class _GambarInteraktifState extends State<GambarInteraktif> {
                       color: Colors.black,
                     ),
                   ),
+
                   const Spacer(),
+
                   Text(
                     "Gambar Interaktif",
                     style: GoogleFonts.rubik(
@@ -144,14 +300,16 @@ class _GambarInteraktifState extends State<GambarInteraktif> {
                       color: Colors.black,
                     ),
                   ),
+
                   const Spacer(),
+
+                  const SizedBox(width: 24),
                 ],
               ),
             ),
 
             const SizedBox(height: 20),
 
-            // 🔹 Deskripsi
             Center(
               child: Column(
                 children: [
@@ -173,9 +331,23 @@ class _GambarInteraktifState extends State<GambarInteraktif> {
               ),
             ),
 
+            const SizedBox(height: 8),
+
+            Center(
+              child: Text(
+                _ttsReady ? "Suara aktif" : "TTS belum aktif",
+                style: GoogleFonts.rubik(
+                  fontSize: 12,
+                  color: _ttsReady
+                      ? const Color(0xFF00A795)
+                      : Colors.orange,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
+
             const SizedBox(height: 20),
 
-            // 🔹 Konten utama
             Expanded(
               child: _isLoading
                   ? const Center(
@@ -183,95 +355,11 @@ class _GambarInteraktifState extends State<GambarInteraktif> {
                         color: Color(0xFF00A795),
                       ),
                     )
-                  : _error != null
-                  ? Center(
-                      child: Text(
-                        _error!,
-                        style: GoogleFonts.rubik(color: Colors.red),
-                      ),
-                    )
-                  : _images.isEmpty
-                  ? Center(
-                      child: Text(
-                        "Belum ada gambar interaktif",
-                        style: GoogleFonts.rubik(color: Colors.grey[600]),
-                      ),
-                    )
                   : ListView.builder(
                       padding: const EdgeInsets.symmetric(horizontal: 16),
                       itemCount: _images.length,
                       itemBuilder: (context, index) {
-                        final item = _images[index];
-                        return Container(
-                          margin: const EdgeInsets.only(bottom: 20),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(16),
-                            border: Border.all(
-                              color: Colors.grey.shade300,
-                              width: 1,
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.grey.shade200,
-                                blurRadius: 8,
-                                offset: const Offset(0, 4),
-                              ),
-                            ],
-                          ),
-                          child: Column(
-                            children: [
-                              const SizedBox(height: 10),
-                              Text(
-                                item.title,
-                                style: GoogleFonts.rubik(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.bold,
-                                  color: Colors.black,
-                                ),
-                              ),
-                              const SizedBox(height: 10),
-                              ClipRRect(
-                                borderRadius: BorderRadius.circular(12),
-                                child: GestureDetector(
-                                  onTap: () {
-                                    _playDummySound(); // nanti bisa diganti dengan sound dari API
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(
-                                        content: Text(
-                                          "Memutar suara: ${item.title}",
-                                          style: GoogleFonts.rubik(),
-                                        ),
-                                        duration: const Duration(seconds: 1),
-                                      ),
-                                    );
-                                  },
-                                  child: Image.network(
-                                    item.imageUrl,
-                                    fit: BoxFit.cover,
-                                    width: double.infinity,
-                                    loadingBuilder: (context, child, progress) {
-                                      if (progress == null) return child;
-                                      return const SizedBox(
-                                        height: 180,
-                                        child: Center(
-                                          child: CircularProgressIndicator(),
-                                        ),
-                                      );
-                                    },
-                                    errorBuilder: (context, error, stack) =>
-                                        const Icon(
-                                          Icons.broken_image,
-                                          size: 100,
-                                          color: Colors.grey,
-                                        ),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(height: 10),
-                            ],
-                          ),
-                        );
+                        return _buildInteractiveCard(_images[index]);
                       },
                     ),
             ),
@@ -282,29 +370,14 @@ class _GambarInteraktifState extends State<GambarInteraktif> {
   }
 }
 
-/// 🧩 Model data interaktif
 class InteractiveImage {
   final String id;
   final String title;
-  final String imageUrl;
-  final DateTime createdAt;
-  final DateTime updatedAt;
+  final String imageAsset;
 
-  InteractiveImage({
+  const InteractiveImage({
     required this.id,
     required this.title,
-    required this.imageUrl,
-    required this.createdAt,
-    required this.updatedAt,
+    required this.imageAsset,
   });
-
-  factory InteractiveImage.fromJson(Map<String, dynamic> json) {
-    return InteractiveImage(
-      id: json["id"] ?? "",
-      title: json["title"] ?? "",
-      imageUrl: json["image_url"] ?? "",
-      createdAt: DateTime.tryParse(json["created_at"] ?? "") ?? DateTime.now(),
-      updatedAt: DateTime.tryParse(json["updated_at"] ?? "") ?? DateTime.now(),
-    );
-  }
 }

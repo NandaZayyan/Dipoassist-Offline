@@ -1,10 +1,6 @@
-import 'dart:convert';
-import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:http/http.dart' as http;
-import 'package:image_picker/image_picker.dart';
 
 class AkunPage extends StatefulWidget {
   const AkunPage({super.key});
@@ -14,12 +10,13 @@ class AkunPage extends StatefulWidget {
 }
 
 class _AkunPageState extends State<AkunPage> {
-  final _storage = const FlutterSecureStorage();
-  Map<String, dynamic>? _user;
+  final FlutterSecureStorage _storage = const FlutterSecureStorage();
+
+  static const String _assetImagePath =
+      "assets/images/gambar interaktif/nanda.jpeg";
+
   bool _isLoading = true;
-  String? _errorMessage;
   bool _isSaving = false;
-  File? _selectedImage;
 
   final TextEditingController _nameController = TextEditingController();
   final TextEditingController _emailController = TextEditingController();
@@ -29,129 +26,58 @@ class _AkunPageState extends State<AkunPage> {
   @override
   void initState() {
     super.initState();
-    _fetchUser();
+    _loadOfflineAccount();
   }
 
-  Future<void> _fetchUser() async {
-    setState(() => _isLoading = true);
+  Future<void> _loadOfflineAccount() async {
+    await Future.delayed(const Duration(milliseconds: 400));
 
-    try {
-      final token = await _storage.read(key: "auth_token");
-      if (token == null) {
-        setState(() {
-          _errorMessage = "Token tidak ditemukan. Silakan login ulang.";
-          _isLoading = false;
-        });
-        return;
-      }
+    final savedName = await _storage.read(key: "offline_name");
+    final savedEmail = await _storage.read(key: "offline_email");
+    final savedUsername = await _storage.read(key: "offline_username");
+    final savedPhone = await _storage.read(key: "offline_phone");
 
-      final response = await http.get(
-        Uri.parse("https://api.dipoassist.cloud/api/auth/get-auth"),
-        headers: {
-          "Authorization": "Bearer $token",
-          "Content-Type": "application/json",
-        },
-      );
+    if (!mounted) return;
 
-      if (response.statusCode == 200) {
-        final body = json.decode(response.body);
-        setState(() {
-          _user = body;
-          _nameController.text = _user!["name"] ?? "";
-          _emailController.text = _user!["email"] ?? "";
-          _usernameController.text = _user!["username"] ?? "";
-          _phoneController.text = _user!["phone_number"] ?? "";
-          _isLoading = false;
-        });
-      } else {
-        final body = json.decode(response.body);
-        setState(() {
-          _errorMessage = body["meta"]?["message"] ?? "Gagal memuat data akun";
-          _isLoading = false;
-        });
-      }
-    } catch (e) {
-      setState(() {
-        _errorMessage = "Terjadi kesalahan: $e";
-        _isLoading = false;
-      });
-    }
-  }
-
-  Future<void> _pickImage() async {
-    final picker = ImagePicker();
-    final picked = await picker.pickImage(source: ImageSource.gallery);
-
-    if (picked != null) {
-      setState(() {
-        _selectedImage = File(picked.path);
-        _user?["image_url"] = null;
-      });
-    }
+    setState(() {
+      _nameController.text = savedName ?? "Nanda";
+      _emailController.text = savedEmail ?? "nandazn123@gmail.com";
+      _usernameController.text = savedUsername ?? "nandazn";
+      _phoneController.text = savedPhone ?? "085950518196";
+      _isLoading = false;
+    });
   }
 
   Future<void> _saveChanges() async {
     setState(() => _isSaving = true);
 
-    try {
-      final token = await _storage.read(key: "auth_token");
-      if (token == null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text("Token tidak ditemukan. Silakan login ulang."),
-            backgroundColor: Colors.red,
-          ),
-        );
-        setState(() => _isSaving = false);
-        return;
-      }
+    await Future.delayed(const Duration(milliseconds: 500));
 
-      final uri = Uri.parse(
-        "https://api.dipoassist.cloud/api/auth/update-account",
-      );
-      final request = http.MultipartRequest("PUT", uri);
+    await _storage.write(key: "offline_name", value: _nameController.text);
+    await _storage.write(key: "offline_email", value: _emailController.text);
+    await _storage.write(
+      key: "offline_username",
+      value: _usernameController.text,
+    );
+    await _storage.write(key: "offline_phone", value: _phoneController.text);
 
-      request.headers["Authorization"] = "Bearer $token";
-      request.fields["name"] = _nameController.text;
-      request.fields["email"] = _emailController.text;
-      request.fields["username"] = _usernameController.text;
-      request.fields["phone_number"] = _phoneController.text;
-
-      if (_selectedImage != null) {
-        request.files.add(
-          await http.MultipartFile.fromPath("image_url", _selectedImage!.path),
-        );
-      }
-
-      final streamed = await request.send();
-      final response = await http.Response.fromStream(streamed);
-
-      if (response.statusCode == 200) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text("Data akun berhasil diperbarui!"),
-            backgroundColor: Colors.green,
-          ),
-        );
-        _fetchUser(); // refresh data setelah update
-      } else {
-        final body = json.decode(response.body);
-        final errorMsg =
-            body["meta"]?["message"] ?? "Gagal menyimpan perubahan";
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(errorMsg), backgroundColor: Colors.red),
-        );
-      }
-    } catch (e) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text("Terjadi kesalahan: $e"),
-          backgroundColor: Colors.red,
-        ),
-      );
-    }
+    if (!mounted) return;
 
     setState(() => _isSaving = false);
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          "Data akun berhasil disimpan",
+          style: GoogleFonts.rubik(color: Colors.white),
+        ),
+        backgroundColor: const Color(0xFF00A795),
+        behavior: SnackBarBehavior.floating,
+        margin: const EdgeInsets.all(16),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        duration: const Duration(seconds: 2),
+      ),
+    );
   }
 
   InputDecoration _inputDecoration(String label) {
@@ -171,34 +97,27 @@ class _AkunPageState extends State<AkunPage> {
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide(color: Colors.grey[300]!, width: 1),
-      ),
-      errorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(16),
-        borderSide: const BorderSide(color: Colors.red, width: 1.5),
+        borderSide: BorderSide(color: Colors.grey.shade300, width: 1),
       ),
     );
   }
 
-  String _getInitials(String fullName) {
-    final parts = fullName.trim().split(" ");
-    if (parts.isEmpty) return "U";
-    if (parts.length == 1) return parts[0][0].toUpperCase();
-    return (parts[0][0] + parts.last[0]).toUpperCase();
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _emailController.dispose();
+    _usernameController.dispose();
+    _phoneController.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final name = _user?["name"] ?? "User";
-    final initials = _getInitials(name);
-    final imageUrl = _user?["image_url"];
-
     return Scaffold(
       backgroundColor: Colors.white,
       body: SafeArea(
         child: Column(
           children: [
-            // Header
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
               decoration: const BoxDecoration(
@@ -225,96 +144,66 @@ class _AkunPageState extends State<AkunPage> {
                     ),
                   ),
                   const Spacer(),
+                  const SizedBox(width: 24),
                 ],
               ),
             ),
 
             Expanded(
               child: _isLoading
-                  ? const Center(child: CircularProgressIndicator())
-                  : _errorMessage != null
-                  ? Center(
-                      child: Text(
-                        _errorMessage!,
-                        style: GoogleFonts.rubik(color: Colors.red),
+                  ? const Center(
+                      child: CircularProgressIndicator(
+                        color: Color(0xFF00A795),
                       ),
                     )
-                  : _user == null
-                  ? const Center(child: Text("Data user kosong"))
                   : Padding(
                       padding: const EdgeInsets.all(16.0),
                       child: ListView(
                         children: [
                           Center(
-                            child: Stack(
-                              children: [
-                                CircleAvatar(
-                                  radius: 48,
-                                  backgroundColor: Colors.teal.shade100,
-                                  backgroundImage: _selectedImage != null
-                                      ? FileImage(_selectedImage!)
-                                      : (_user?["image_url"] != null
-                                            ? NetworkImage(_user!["image_url"])
-                                            : null),
-                                  child:
-                                      (_selectedImage == null &&
-                                          _user?["image_url"] == null)
-                                      ? Text(
-                                          initials,
-                                          style: GoogleFonts.rubik(
-                                            fontSize: 24,
-                                            fontWeight: FontWeight.bold,
-                                            color: Colors.teal.shade700,
-                                          ),
-                                        )
-                                      : null,
-                                ),
-                                Positioned(
-                                  bottom: 0,
-                                  right: 0,
-                                  child: GestureDetector(
-                                    onTap: _pickImage,
-                                    child: Container(
-                                      padding: const EdgeInsets.all(6.0),
-                                      decoration: BoxDecoration(
-                                        color: const Color(0xFF00A795),
-                                        borderRadius: BorderRadius.circular(50),
-                                      ),
-                                      child: const Icon(
-                                        Icons.camera_alt,
-                                        color: Colors.white,
-                                        size: 20,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
+                            child: CircleAvatar(
+                              radius: 52,
+                              backgroundColor: Colors.teal.shade100,
+                              backgroundImage: const AssetImage(
+                                _assetImagePath,
+                              ),
                             ),
                           ),
 
-                          const SizedBox(height: 20),
+                          const SizedBox(height: 12),
+
+                          const SizedBox(height: 24),
+
                           TextField(
                             controller: _nameController,
                             decoration: _inputDecoration("Nama"),
                           ),
+
                           const SizedBox(height: 16),
+
                           TextField(
                             controller: _emailController,
                             keyboardType: TextInputType.emailAddress,
                             decoration: _inputDecoration("Email"),
                           ),
+
                           const SizedBox(height: 16),
+
                           TextField(
                             controller: _usernameController,
                             decoration: _inputDecoration("Username"),
                           ),
+
                           const SizedBox(height: 16),
+
                           TextField(
                             controller: _phoneController,
                             keyboardType: TextInputType.phone,
                             decoration: _inputDecoration("Telepon"),
                           ),
-                          const SizedBox(height: 20),
+
+                          const SizedBox(height: 24),
+
                           SizedBox(
                             width: double.infinity,
                             child: ElevatedButton(
@@ -330,8 +219,13 @@ class _AkunPageState extends State<AkunPage> {
                               ),
                               onPressed: _isSaving ? null : _saveChanges,
                               child: _isSaving
-                                  ? const CircularProgressIndicator(
-                                      color: Colors.white,
+                                  ? const SizedBox(
+                                      width: 22,
+                                      height: 22,
+                                      child: CircularProgressIndicator(
+                                        color: Colors.white,
+                                        strokeWidth: 2,
+                                      ),
                                     )
                                   : Text(
                                       "Simpan Perubahan",

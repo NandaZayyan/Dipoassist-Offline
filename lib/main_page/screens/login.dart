@@ -1,11 +1,8 @@
-import 'dart:convert';
 import 'package:dipoassist/main_page/screens/forgot-password.dart';
 import 'package:dipoassist/main_page/screens/register.dart';
 import 'package:flutter/material.dart';
-import 'package:http/http.dart' as http;
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:dipoassist/main_page/widget/navigation.dart';
 import 'package:dipoassist/landing_page/widget/navigatonlandingpage.dart';
 
@@ -17,103 +14,144 @@ class LoginScreen extends StatefulWidget {
 }
 
 class _LoginScreenState extends State<LoginScreen> {
-  final _emailController = TextEditingController();
-  final _passwordController = TextEditingController();
-  final _storage = const FlutterSecureStorage();
-  final _formKey = GlobalKey<FormState>(); // <-- tambahkan
+  final TextEditingController _emailController = TextEditingController();
+  final TextEditingController _passwordController = TextEditingController();
+
+  final FlutterSecureStorage _storage = const FlutterSecureStorage();
+  final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
+
   bool _isLoading = false;
+  bool _obscurePassword = true;
+
+  static const String _defaultEmail = "nandazn123@gmail.com";
+  static const String _defaultPassword = "nanda123";
+  static const String _defaultName = "Nanda";
 
   Future<void> _login() async {
-    // 🔥 Cek validator dulu
     if (!_formKey.currentState!.validate()) return;
 
-    setState(() => _isLoading = true);
+    setState(() {
+      _isLoading = true;
+    });
 
-    try {
-      final response = await http.post(
-        Uri.parse("https://api.dipoassist.cloud/api/auth/login"),
-        headers: {"Content-Type": "application/json"},
-        body: jsonEncode({
-          "email": _emailController.text.trim(),
-          "password": _passwordController.text.trim(),
-        }),
+    await Future.delayed(const Duration(milliseconds: 500));
+
+    final inputEmail = _emailController.text.trim();
+    final inputPassword = _passwordController.text.trim();
+
+    final savedEmail = await _storage.read(key: "user_email");
+    final savedPassword = await _storage.read(key: "offline_password");
+    final savedName = await _storage.read(key: "user_name");
+
+    final validEmail = savedEmail ?? _defaultEmail;
+    final validPassword = savedPassword ?? _defaultPassword;
+    final validName = savedName ?? _defaultName;
+
+    if (inputEmail == validEmail && inputPassword == validPassword) {
+      await _storage.write(key: "auth_token", value: "dummy_token");
+      await _storage.write(key: "user_id", value: "1");
+      await _storage.write(key: "user_email", value: validEmail);
+      await _storage.write(key: "user_name", value: validName);
+      await _storage.write(key: "user_role", value: "user");
+
+      await _storage.write(key: "offline_email", value: validEmail);
+      await _storage.write(key: "offline_name", value: validName);
+
+      if (!mounted) return;
+
+      _showSuccessNotif("Login berhasil");
+
+      await Future.delayed(const Duration(milliseconds: 700));
+
+      if (!mounted) return;
+
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder: (_) => const NavigationPage(initialIndex: 0),
+        ),
       );
+    } else {
+      if (!mounted) return;
 
-      final data = jsonDecode(response.body);
-
-      if (response.statusCode == 200) {
-        final token = data["token"];
-        final userId = data["id"].toString();
-
-        await _storage.write(key: "auth_token", value: token);
-        await _storage.write(key: "user_id", value: userId);
-
-        final fcmToken = await FirebaseMessaging.instance.getToken();
-        debugPrint("🔔 FCM Token: $fcmToken");
-
-        if (fcmToken != null) {
-          final fcmResponse = await http.patch(
-            Uri.parse("https://api.dipoassist.cloud/api/users/generate"),
-            headers: {
-              "Content-Type": "application/json",
-              "Authorization": "Bearer $token",
-            },
-            body: jsonEncode({"fcm_token": fcmToken}),
-          );
-
-          if (fcmResponse.statusCode == 200) {
-            debugPrint("✅ FCM token berhasil dikirim ke server");
-          }
-        }
-
-        if (mounted) {
-          Navigator.pushReplacement(
-            context,
-            MaterialPageRoute(builder: (_) => const NavigationPage()),
-          );
-        }
-      } else {
-        final message = data["meta"]?["message"] ?? "Login gagal";
-        if (mounted) _showErrorNotif(message);
-      }
-    } catch (e) {
-      if (mounted) _showErrorNotif("Terjadi error: $e");
-    } finally {
-      setState(() => _isLoading = false);
+      _showErrorNotif("Password atau email yang anda masukkan salah");
     }
+
+    if (mounted) {
+      setState(() {
+        _isLoading = false;
+      });
+    }
+  }
+
+  void _showSuccessNotif(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          message,
+          style: GoogleFonts.rubik(color: Colors.white),
+        ),
+        backgroundColor: Colors.green,
+        behavior: SnackBarBehavior.floating,
+        margin: const EdgeInsets.all(16),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+        ),
+        duration: const Duration(seconds: 1),
+      ),
+    );
   }
 
   void _showErrorNotif(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(message, style: const TextStyle(color: Colors.white)),
+        content: Text(
+          message,
+          style: GoogleFonts.rubik(color: Colors.white),
+        ),
         backgroundColor: Colors.redAccent,
         behavior: SnackBarBehavior.floating,
         margin: const EdgeInsets.all(16),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+        ),
         duration: const Duration(seconds: 3),
       ),
     );
   }
 
-  @override
-  void initState() {
-    super.initState();
+  InputDecoration _inputDecoration(String hintText, {Widget? suffixIcon}) {
+    return InputDecoration(
+      hintText: hintText,
+      filled: true,
+      fillColor: Colors.grey[100],
+      suffixIcon: suffixIcon,
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: BorderSide.none,
+      ),
+      errorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(
+          color: Colors.redAccent,
+          width: 1.2,
+        ),
+      ),
+      focusedErrorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(12),
+        borderSide: const BorderSide(
+          color: Colors.redAccent,
+          width: 1.2,
+        ),
+      ),
+    );
+  }
 
-    FirebaseMessaging.instance.onTokenRefresh.listen((newToken) async {
-      final token = await _storage.read(key: "auth_token");
-      if (token != null) {
-        await http.patch(
-          Uri.parse("https://api.dipoassist.cloud/api/users/generate"),
-          headers: {
-            "Authorization": "Bearer $token",
-            "Content-Type": "application/json",
-          },
-          body: jsonEncode({"fcm_token": newToken}),
-        );
-        debugPrint("🔁 FCM token diperbarui di server: $newToken");
-      }
-    });
+  @override
+  void dispose() {
+    _emailController.dispose();
+    _passwordController.dispose();
+    super.dispose();
   }
 
   @override
@@ -126,9 +164,11 @@ class _LoginScreenState extends State<LoginScreen> {
         child: GestureDetector(
           onTap: () => FocusScope.of(context).unfocus(),
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+            padding: const EdgeInsets.symmetric(
+              horizontal: 24,
+              vertical: 16,
+            ),
             child: Form(
-              // <-- Bungkus dengan Form + key
               key: _formKey,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -147,6 +187,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       );
                     },
                   ),
+
                   const SizedBox(height: 16),
 
                   Text(
@@ -157,28 +198,21 @@ class _LoginScreenState extends State<LoginScreen> {
                       color: Colors.black,
                     ),
                   ),
+
                   const SizedBox(height: 48),
 
                   TextFormField(
                     controller: _emailController,
                     keyboardType: TextInputType.emailAddress,
-                    decoration: InputDecoration(
-                      hintText: "Email",
-                      filled: true,
-                      fillColor: Colors.grey[100],
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: BorderSide.none,
-                      ),
-                    ),
+                    decoration: _inputDecoration("Email"),
                     style: GoogleFonts.rubik(fontSize: 16),
-
                     validator: (value) {
-                      if (value == null || value.isEmpty) {
+                      if (value == null || value.trim().isEmpty) {
                         return "Email tidak boleh kosong";
                       }
 
                       final emailRegex = RegExp(r"^[\w\.-]+@[\w\.-]+\.\w+$");
+
                       if (!emailRegex.hasMatch(value.trim())) {
                         return "Format email tidak valid";
                       }
@@ -186,33 +220,38 @@ class _LoginScreenState extends State<LoginScreen> {
                       return null;
                     },
                   ),
+
                   const SizedBox(height: 16),
 
                   TextFormField(
                     controller: _passwordController,
-                    obscureText: true,
-                    decoration: InputDecoration(
-                      hintText: "Masukkan password",
-                      filled: true,
-                      fillColor: Colors.grey[100],
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: BorderSide.none,
+                    obscureText: _obscurePassword,
+                    decoration: _inputDecoration(
+                      "Masukkan password",
+                      suffixIcon: IconButton(
+                        icon: Icon(
+                          _obscurePassword
+                              ? Icons.visibility_off
+                              : Icons.visibility,
+                          color: Colors.grey,
+                        ),
+                        onPressed: () {
+                          setState(() {
+                            _obscurePassword = !_obscurePassword;
+                          });
+                        },
                       ),
                     ),
                     style: GoogleFonts.rubik(fontSize: 16),
-
-                    // 🔥 Validator Password
                     validator: (value) {
-                      if (value == null || value.isEmpty) {
+                      if (value == null || value.trim().isEmpty) {
                         return "Password tidak boleh kosong";
                       }
-                      if (value.length < 3) {
-                        return "Password minimal 3 karakter";
-                      }
+
                       return null;
                     },
                   ),
+
                   const SizedBox(height: 8),
 
                   Align(
@@ -235,17 +274,24 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                     ),
                   ),
+
                   const SizedBox(height: 24),
 
                   _isLoading
-                      ? const Center(child: CircularProgressIndicator())
+                      ? const Center(
+                          child: CircularProgressIndicator(
+                            color: primaryColor,
+                          ),
+                        )
                       : SizedBox(
                           width: double.infinity,
                           child: ElevatedButton(
                             onPressed: _login,
                             style: ElevatedButton.styleFrom(
                               backgroundColor: primaryColor,
-                              padding: const EdgeInsets.symmetric(vertical: 16),
+                              padding: const EdgeInsets.symmetric(
+                                vertical: 16,
+                              ),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(12),
                               ),
@@ -260,11 +306,16 @@ class _LoginScreenState extends State<LoginScreen> {
                             ),
                           ),
                         ),
+
                   const SizedBox(height: 32),
 
                   const Center(
-                    child: Text("OR", style: TextStyle(color: Colors.grey)),
+                    child: Text(
+                      "OR",
+                      style: TextStyle(color: Colors.grey),
+                    ),
                   ),
+
                   const SizedBox(height: 8),
 
                   Center(
@@ -280,7 +331,9 @@ class _LoginScreenState extends State<LoginScreen> {
                       child: Text.rich(
                         TextSpan(
                           text: "Belum punya akun? ",
-                          style: GoogleFonts.rubik(color: Colors.grey[700]),
+                          style: GoogleFonts.rubik(
+                            color: Colors.grey[700],
+                          ),
                           children: [
                             TextSpan(
                               text: "Daftar.",

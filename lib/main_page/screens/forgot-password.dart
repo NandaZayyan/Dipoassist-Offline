@@ -28,7 +28,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
 
     try {
       final response = await http.post(
-        Uri.parse("https://api.dipoassist.cloud/api/auth/reset/request"),
+        Uri.parse("http://192.168.1.9:9000/api/auth/reset/request"),
         headers: {"Content-Type": "application/json"},
         body: jsonEncode({"email": email}),
       );

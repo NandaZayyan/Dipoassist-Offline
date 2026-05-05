@@ -1,8 +1,6 @@
-import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:http/http.dart' as http;
 
 class KeamananPage extends StatefulWidget {
   const KeamananPage({super.key});
@@ -12,7 +10,7 @@ class KeamananPage extends StatefulWidget {
 }
 
 class _KeamananPageState extends State<KeamananPage> {
-  final _storage = const FlutterSecureStorage();
+  final FlutterSecureStorage _storage = const FlutterSecureStorage();
   final _formKey = GlobalKey<FormState>();
 
   final TextEditingController _currentPasswordController =
@@ -26,10 +24,12 @@ class _KeamananPageState extends State<KeamananPage> {
   bool _obscureNew = true;
   bool _obscureConfirm = true;
 
+  static const String _defaultOfflinePassword = "nanda123";
+
   InputDecoration _inputDecoration(
     String label, {
-    VoidCallback? onToggle,
-    bool obscure = false,
+    required VoidCallback onToggle,
+    required bool obscure,
   }) {
     return InputDecoration(
       labelText: label,
@@ -47,7 +47,15 @@ class _KeamananPageState extends State<KeamananPage> {
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide(color: Colors.grey[300]!, width: 1),
+        borderSide: BorderSide(color: Colors.grey.shade300, width: 1),
+      ),
+      errorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16),
+        borderSide: const BorderSide(color: Colors.red, width: 1.5),
+      ),
+      focusedErrorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16),
+        borderSide: const BorderSide(color: Colors.red, width: 1.5),
       ),
       suffixIcon: IconButton(
         icon: Icon(
@@ -64,61 +72,71 @@ class _KeamananPageState extends State<KeamananPage> {
 
     setState(() => _isSaving = true);
 
-    try {
-      final token = await _storage.read(key: "auth_token");
-      if (token == null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text("Token tidak ditemukan. Silakan login ulang."),
-            backgroundColor: Colors.red,
-          ),
-        );
-        setState(() => _isSaving = false);
-        return;
-      }
+    await Future.delayed(const Duration(milliseconds: 500));
 
-      final response = await http.post(
-        Uri.parse("https://api.dipoassist.cloud/api/auth/change-password"),
-        headers: {
-          "Authorization": "Bearer $token",
-          "Content-Type": "application/json",
-        },
-        body: json.encode({
-          "current_password": _currentPasswordController.text,
-          "new_password": _newPasswordController.text,
-          "new_password_confirmation": _confirmPasswordController.text,
-        }),
-      );
+    final savedPassword =
+        await _storage.read(key: "offline_password") ?? _defaultOfflinePassword;
 
-      if (response.statusCode == 200) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text("Password berhasil diubah!"),
-            backgroundColor: Colors.green,
-          ),
-        );
+    final currentPassword = _currentPasswordController.text.trim();
+    final newPassword = _newPasswordController.text.trim();
 
-        // kosongkan input setelah berhasil
-        _currentPasswordController.clear();
-        _newPasswordController.clear();
-        _confirmPasswordController.clear();
-      } else {
-        final body = json.decode(response.body);
-        final message = body["meta"]?["message"] ?? "Gagal mengubah password.";
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(message), backgroundColor: Colors.red),
-        );
-      }
-    } catch (e) {
+    if (currentPassword != savedPassword) {
+      if (!mounted) return;
+
+      setState(() => _isSaving = false);
+
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text("Terjadi kesalahan: $e"),
-          backgroundColor: Colors.red,
+          content: Text(
+            "Password saat ini salah",
+            style: GoogleFonts.rubik(color: Colors.white),
+          ),
+          backgroundColor: Colors.redAccent,
+          behavior: SnackBarBehavior.floating,
+          margin: const EdgeInsets.all(16),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+          duration: const Duration(seconds: 3),
         ),
       );
+
+      return;
     }
 
+    await _storage.write(key: "offline_password", value: newPassword);
+
+    if (!mounted) return;
+
     setState(() => _isSaving = false);
+
+    _currentPasswordController.clear();
+    _newPasswordController.clear();
+    _confirmPasswordController.clear();
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          "Password berhasil",
+          style: GoogleFonts.rubik(color: Colors.white),
+        ),
+        backgroundColor: const Color(0xFF00A795),
+        behavior: SnackBarBehavior.floating,
+        margin: const EdgeInsets.all(16),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+        ),
+        duration: const Duration(seconds: 2),
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    _currentPasswordController.dispose();
+    _newPasswordController.dispose();
+    _confirmPasswordController.dispose();
+    super.dispose();
   }
 
   @override
@@ -128,7 +146,6 @@ class _KeamananPageState extends State<KeamananPage> {
       body: SafeArea(
         child: Column(
           children: [
-            // ===== Header =====
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
               decoration: const BoxDecoration(
@@ -156,11 +173,11 @@ class _KeamananPageState extends State<KeamananPage> {
                     ),
                   ),
                   const Spacer(),
+                  const SizedBox(width: 24),
                 ],
               ),
             ),
 
-            // ===== Body =====
             Expanded(
               child: Padding(
                 padding: const EdgeInsets.all(16.0),
@@ -169,59 +186,90 @@ class _KeamananPageState extends State<KeamananPage> {
                   child: ListView(
                     children: [
                       const SizedBox(height: 20),
+
                       TextFormField(
                         controller: _currentPasswordController,
                         obscureText: _obscureCurrent,
                         decoration: _inputDecoration(
                           "Password Saat Ini",
                           obscure: _obscureCurrent,
-                          onToggle: () => setState(
-                            () => _obscureCurrent = !_obscureCurrent,
-                          ),
+                          onToggle: () {
+                            setState(() {
+                              _obscureCurrent = !_obscureCurrent;
+                            });
+                          },
                         ),
-                        validator: (value) => value!.isEmpty
-                            ? "Password saat ini wajib diisi"
-                            : null,
+                        validator: (value) {
+                          if (value == null || value.trim().isEmpty) {
+                            return "Password saat ini wajib diisi";
+                          }
+
+                          return null;
+                        },
                       ),
+
                       const SizedBox(height: 16),
+
                       TextFormField(
                         controller: _newPasswordController,
                         obscureText: _obscureNew,
                         decoration: _inputDecoration(
                           "Password Baru",
                           obscure: _obscureNew,
-                          onToggle: () =>
-                              setState(() => _obscureNew = !_obscureNew),
+                          onToggle: () {
+                            setState(() {
+                              _obscureNew = !_obscureNew;
+                            });
+                          },
                         ),
                         validator: (value) {
-                          if (value!.isEmpty)
+                          if (value == null || value.trim().isEmpty) {
                             return "Password baru wajib diisi";
-                          if (value.length < 8) return "Minimal 8 karakter";
+                          }
+
+                          if (value.trim().length < 8) {
+                            return "Password minimal 8 karakter";
+                          }
+
+                          if (value.trim() ==
+                              _currentPasswordController.text.trim()) {
+                            return "Password baru tidak boleh sama";
+                          }
+
                           return null;
                         },
                       ),
+
                       const SizedBox(height: 16),
+
                       TextFormField(
                         controller: _confirmPasswordController,
                         obscureText: _obscureConfirm,
                         decoration: _inputDecoration(
                           "Konfirmasi Password Baru",
                           obscure: _obscureConfirm,
-                          onToggle: () => setState(
-                            () => _obscureConfirm = !_obscureConfirm,
-                          ),
+                          onToggle: () {
+                            setState(() {
+                              _obscureConfirm = !_obscureConfirm;
+                            });
+                          },
                         ),
                         validator: (value) {
-                          if (value!.isEmpty) {
+                          if (value == null || value.trim().isEmpty) {
                             return "Konfirmasi password wajib diisi";
                           }
-                          if (value != _newPasswordController.text) {
+
+                          if (value.trim() !=
+                              _newPasswordController.text.trim()) {
                             return "Password tidak cocok";
                           }
+
                           return null;
                         },
                       ),
+
                       const SizedBox(height: 24),
+
                       SizedBox(
                         width: double.infinity,
                         child: ElevatedButton(
@@ -235,8 +283,13 @@ class _KeamananPageState extends State<KeamananPage> {
                           ),
                           onPressed: _isSaving ? null : _changePassword,
                           child: _isSaving
-                              ? const CircularProgressIndicator(
-                                  color: Colors.white,
+                              ? const SizedBox(
+                                  width: 22,
+                                  height: 22,
+                                  child: CircularProgressIndicator(
+                                    color: Colors.white,
+                                    strokeWidth: 2,
+                                  ),
                                 )
                               : Text(
                                   "Simpan Perubahan",
@@ -247,6 +300,9 @@ class _KeamananPageState extends State<KeamananPage> {
                                 ),
                         ),
                       ),
+
+                      const SizedBox(height: 12),
+
                     ],
                   ),
                 ),
